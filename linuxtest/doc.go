@@ -17,6 +17,9 @@
 //   - [FS] is a file system to mount in the machine whose changes can
 //     be made to fail (EIO, ENOSPC, a failed rename) and whose last
 //     write can be torn or corrupted, as by a power cut.
+//   - [Dialer] makes the host's end of the machine's network
+//     connections, each a [Conn] with the faults of
+//     [github.com/tmc/fuzztape/faults.Conn].
 //
 // The machine's processor is emulated (64-bit ARM, whatever the host's),
 // so its programs compute many times slower than on the host; restoring

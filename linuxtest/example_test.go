@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	stdnet "net"
+	"net/http"
 	"syscall"
 
 	linux "github.com/goccy/go-linux"
+	"github.com/goccy/go-linux/net"
 	"github.com/tmc/fuzztape-linux/linuxtest"
 )
 
@@ -84,4 +87,40 @@ func ExampleFS_mount() {
 	fmt.Println(res.ExitCode, res.Stderr)
 	// Output:
 	// 1 sh: can't create /data/f: I/O error
+}
+
+// A Dialer carries the guest's connections to a server of the test's
+// own process, where they can be faulted.
+func ExampleDialer() {
+	ln, err := stdnet.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer ln.Close()
+	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "hello from the host")
+	}))
+
+	d := &linuxtest.Dialer{Dial: func(ctx context.Context, _ net.Destination) (stdnet.Conn, error) {
+		var nd stdnet.Dialer
+		return nd.DialContext(ctx, "tcp", ln.Addr().String())
+	}}
+	vm, err := linux.New(linux.Config{Network: linux.NetworkConfig{
+		Allow:   []*net.AllowPolicy{net.Allow("203.0.113.7").Port(80).AllowPrivateIP()},
+		Connect: d.Connect,
+	}})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer vm.Close()
+	ctx := context.Background()
+	res, _ := vm.Exec(ctx, "wget", "-qO-", "http://203.0.113.7/")
+	fmt.Print(res.Stdout)
+
+	d.Arm(func(c *linuxtest.Conn) { c.FailRead(syscall.ECONNRESET) })
+	res, _ = vm.Exec(ctx, "wget", "-qO-", "http://203.0.113.7/")
+	fmt.Println(res.ExitCode)
+	// Output:
+	// hello from the host
+	// 1
 }
