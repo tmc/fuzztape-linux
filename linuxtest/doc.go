@@ -11,6 +11,13 @@
 //		...
 //	}
 //
+// Faults reach the machine's programs at its edges, whatever language
+// they are written in:
+//
+//   - [FS] is a file system to mount in the machine whose changes can
+//     be made to fail (EIO, ENOSPC, a failed rename) and whose last
+//     write can be torn or corrupted, as by a power cut.
+//
 // The machine's processor is emulated (64-bit ARM, whatever the host's),
 // so its programs compute many times slower than on the host; restoring
 // a machine takes milliseconds.
