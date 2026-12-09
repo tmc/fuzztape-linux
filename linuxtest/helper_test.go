@@ -62,8 +62,9 @@ func readSeed(t *testing.T, file string) []byte {
 
 // checkFinds runs the named child test, which runs a Machine expected
 // to fail, and checks that it failed, shrank to at most maxOps ops, and
-// that the shrunk input fails m the same way 10 times out of 10.
-func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps int, env ...string) {
+// that the shrunk input fails m the same way 10 times out of 10. It
+// returns the shrunk input's result.
+func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps int, env ...string) fuzztape.Result {
 	t.Helper()
 	out, failed, seeds := runChild(t, name, m.Name, env...)
 	if !failed || len(seeds) != 1 {
@@ -77,7 +78,7 @@ func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps 
 		t.Fatalf("shrunk input %x passes here; child output:\n%s", seeds[0], out)
 	}
 	if n := len(first.Records); n > maxOps {
-		t.Errorf("shrunk input has %d ops, want at most %d: %v", n, maxOps, first.Records)
+		t.Errorf("shrunk input has %d ops, want at most %d: %v\ninput %x\nchild:\n%s", n, maxOps, first.Records, seeds[0], out)
 	}
 	want := first.Failure.Error()
 	for i := 1; i < 10; i++ {
@@ -86,6 +87,7 @@ func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps 
 		}
 	}
 	t.Logf("shrunk to %d ops, replayed 10/10: %s", len(first.Records), want)
+	return first
 }
 
 // mustExec runs a program in vm and fails t on an error or a non-zero
