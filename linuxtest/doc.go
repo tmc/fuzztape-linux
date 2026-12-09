@@ -21,6 +21,11 @@
 //     connections, each a [Conn] with the faults of
 //     [github.com/tmc/fuzztape/faults.Conn].
 //
+// A [Pipe] keeps a program running in a machine to answer requests a
+// line at a time, such as a reference implementation in a differential
+// test: jq -c . answers in tens of microseconds, where a restore takes
+// milliseconds.
+//
 // The machine's processor is emulated (64-bit ARM, whatever the host's),
 // so its programs compute many times slower than on the host; restoring
 // a machine takes milliseconds.

@@ -29,6 +29,12 @@ README, "License". This module's own code is MIT.
   fuzztape's `faults.Conn`, and two changes go-linux's network stack needs:
   - `CloseWrite` passes a guest's half-close through.
   - `Stall` delays traffic without an error. go-linux turns any read error other than EOF into a TCP reset, so a "timeout" fault is a reset to the guest.
+- `Pipe` keeps a program running in the machine and sends it requests,
+  a line each, reading a line back, restarting the program if it exits.
+  A stateless filter such as `jq -c .` then answers in tens of
+  microseconds instead of the milliseconds of a restore or an `Exec`,
+  which makes it a reference implementation for a differential test.
+
 ## Limits
 
 - The guest's processor is emulated arm64: guest code runs about 40–200
