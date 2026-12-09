@@ -76,6 +76,7 @@ go test ./...                      # unit tests, examples, guest tests (~1 min)
 go test -short ./...               # no guest machines but the examples
 LINUXTEST_REDIS=1 go test ./...    # also redis:7-alpine (pulled from Docker Hub)
 LINUXTEST_JQ=1 go test ./...       # also jq 1.7.1 differential tests (ghcr.io/jqlang/jq)
+LINUXTEST_SQLITE=1 go test ./...   # also sqlite3 power-cut tests (alpine:3.21)
 LINUXTEST_ITERS=200 go test ./...  # more cases for the passing machines
 ```
 
