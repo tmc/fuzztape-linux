@@ -20,6 +20,9 @@
 //   - [Dialer] makes the host's end of the machine's network
 //     connections, each a [Conn] with the faults of
 //     [github.com/tmc/fuzztape/faults.Conn].
+//   - [ExportTxtar] and [ReplayTxtar] export a failing filesystem state
+//     and guest commands as a self-contained txtar reproducer and replay
+//     it on a fresh machine.
 //
 // A [Pipe] keeps a program running in a machine to answer requests a
 // line at a time, such as a reference implementation in a differential
