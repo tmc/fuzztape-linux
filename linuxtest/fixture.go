@@ -3,6 +3,7 @@ package linuxtest
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	linux "github.com/goccy/go-linux"
 )
@@ -57,7 +58,7 @@ func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
 	if config.Image == nil {
 		config.Image = f.config.Image
 	}
-	if config.CPU == (linux.CPUConfig{}) {
+	if reflect.ValueOf(config.CPU).IsZero() {
 		config.CPU = f.config.CPU
 	}
 	vm, err := linux.Restore(f.snap, config)

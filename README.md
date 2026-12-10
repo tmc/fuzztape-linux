@@ -29,7 +29,6 @@ README, "License". This module's own code is MIT.
   fuzztape's `faults.Conn`, and two changes go-linux's network stack needs:
   - `CloseWrite` passes a guest's half-close through.
   - `Stall` delays traffic without an error. go-linux turns any read error other than EOF into a TCP reset, so a "timeout" fault is a reset to the guest.
-
 ## Limits
 
 - The guest's processor is emulated arm64: guest code runs about 40–200
@@ -37,8 +36,12 @@ README, "License". This module's own code is MIT.
 - Restore is a full copy of the machine's memory. A small machine takes
   about 2 ms on an Apple-silicon Mac and 7–10 ms on an arm64 Linux
   server. The cost grows with the memory the guest uses.
-- go-linux passes no fsync through to a mounted `FS`. `Tear` models the
-  in-flight last write, not what an fsync made durable.
+- go-linux v0.1.x passes no fsync through to a mounted `FS`; the
+  `github.com/tmc/go-linux` fork pinned in `go.mod` adds fsync
+  passthrough, which `FS.PowerCut` needs. Without it nothing is ever
+  durable, and `Tear` models only the in-flight last write.
+- A shared writable mmap of a file on a mount fails, so SQLite's WAL
+  mode needs `PRAGMA locking_mode=EXCLUSIVE` there.
 - Connections between machines on one `linux.Network` do not pass
   through `NetworkConfig.Connect`, so a `Dialer` does not see them.
 - A machine is not deterministic across restores: its clock is the
@@ -54,10 +57,11 @@ for go-linux machines, as `net/http/httptest` does for HTTP servers.
 
 ## Dependencies
 
-The only dependencies are go-linux v0.1.1 and fuzztape. fuzztape
-v0.6.0 is not yet published, so `go.mod` replaces it with a local
-checkout at `../fuzztape`. That replace goes away, and the require moves
-to v0.6.0, once v0.6.0 is tagged.
+The only dependencies are go-linux and fuzztape. `go.mod` replaces
+`github.com/goccy/go-linux` with the `github.com/tmc/go-linux` fork
+(for guest fsync passthrough) until those hooks land upstream, and
+replaces `github.com/tmc/fuzztape` with a local checkout at `../fuzztape`
+until fuzztape v0.6.0 is tagged.
 
 ## Tests
 

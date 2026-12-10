@@ -11,3 +11,5 @@ require (
 )
 
 require github.com/goccy/linuxwasm2go v0.1.0 // indirect
+
+replace github.com/goccy/go-linux => github.com/tmc/go-linux v0.1.2-0.20261209164323-1644518f9a5e

@@ -2,8 +2,10 @@ package linuxtest
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -19,11 +21,12 @@ const (
 	OpMkdir                 // Mkdir
 	OpRemove                // Remove: a guest unlink(2) or rmdir(2)
 	OpRename                // Rename: a guest rename(2)
+	OpSync                  // Sync: a guest fsync(2) or fdatasync(2)
 
-	OpAll = OpWrite | OpMkdir | OpRemove | OpRename
+	OpAll = OpWrite | OpMkdir | OpRemove | OpRename | OpSync
 )
 
-var opNames = []string{"write", "mkdir", "remove", "rename"}
+var opNames = []string{"write", "mkdir", "remove", "rename", "sync"}
 
 func (op Op) String() string {
 	var names []string
@@ -47,22 +50,34 @@ type Event struct {
 	Err     error  // the injected error, if the change failed
 }
 
+// An entry is a file or directory: what one name or, after a rename,
+// several, durable and not, refer to.
 type entry struct {
 	data    []byte
+	synced  []byte // data as of the latest Sync of the file
 	mode    fs.FileMode
 	modTime time.Time
+
+	// For a directory, the names in it as of its latest Sync, by base
+	// name. A rename moves them with the directory.
+	names map[string]*entry
 }
 
 func (e *entry) isDir() bool { return e.mode.IsDir() }
 
 // An FS is a writable in-memory file system for a linux.Mount: the
 // guest reads and changes it, and the test can make the guest's changes
-// fail, see them, and damage the last write as a power cut would.
+// fail, see them, and lose or damage them as a power cut would.
 //
 // go-linux turns each guest write(2) into a WriteFile of the whole
-// file, and passes no fsync(2) through. An FS therefore models what
-// happened to the most recent write only, not what a barrier made
-// durable: [FS.Tear] and [FS.Corrupt] damage the latest write to a file.
+// file, and each fsync(2) into a Sync. An FS keeps what the guest made
+// durable apart from what it only wrote: syncing a file makes its
+// contents durable, and syncing a directory makes the names in it
+// durable, as they are then. A create, remove or rename is durable only
+// once its directory is synced. The durable names in a directory are
+// its own, as on a disk: they move with it when it is renamed. [FS.PowerCut] drops what was not
+// durable, at any point in the changes so far. [FS.Tear] and
+// [FS.Corrupt] instead damage the latest write to a file.
 //
 // An FS keeps its contents when the machine using it is closed, so a
 // test can damage it and mount it on a machine restored from a
@@ -76,6 +91,11 @@ type FS struct {
 	events  []Event
 	prev    map[string][]byte // contents before the latest write, by name
 
+	// hist[i] is the state before events[base+i]: the changes since
+	// the latest power cut, at which a power cut may happen.
+	hist []fsState
+	base int
+
 	failOps    Op
 	failPrefix string
 	failErr    error
@@ -87,10 +107,46 @@ var modTime = time.Unix(1, 0)
 
 // NewFS returns an empty FS.
 func NewFS() *FS {
+	root := &entry{mode: fs.ModeDir | 0o755, modTime: modTime}
 	return &FS{
-		entries: map[string]*entry{".": {mode: fs.ModeDir | 0o755, modTime: modTime}},
+		entries: map[string]*entry{".": root},
 		prev:    map[string][]byte{},
 	}
+}
+
+// An fsState is a copy of an FS's names and their entries.
+type fsState struct {
+	entries map[string]*entry
+}
+
+// state returns a copy of f's names and entries, and of the entries
+// their directories' durable names refer to, which later changes to f
+// do not affect. Entries shared by several names stay shared. The
+// contents are not copied: the FS never changes a slice it has stored,
+// nor a directory's map of durable names. f.mu is held.
+func (f *FS) state() fsState {
+	copies := map[*entry]*entry{}
+	var clone func(e *entry) *entry
+	clone = func(e *entry) *entry {
+		if c, ok := copies[e]; ok {
+			return c
+		}
+		c := new(entry)
+		*c = *e
+		copies[e] = c
+		if e.names != nil {
+			c.names = make(map[string]*entry, len(e.names))
+			for name, d := range e.names {
+				c.names[name] = clone(d)
+			}
+		}
+		return c
+	}
+	entries := make(map[string]*entry, len(f.entries))
+	for name, e := range f.entries {
+		entries[name] = clone(e)
+	}
+	return fsState{entries: entries}
 }
 
 // Fail makes every later change in ops to a name with the given prefix
@@ -109,7 +165,8 @@ func (f *FS) Fail(ops Op, prefix string, err error) {
 	}
 }
 
-// Events returns the changes asked so far, failed ones included.
+// Events returns the changes asked so far, failed ones included, and
+// those a power cut lost.
 func (f *FS) Events() []Event {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -117,8 +174,9 @@ func (f *FS) Events() []Event {
 }
 
 // injected returns the armed error for op on name, and records the
-// event. f.mu is held.
+// event and the state before it. f.mu is held.
 func (f *FS) injected(ev Event) error {
+	f.hist = append(f.hist, f.state())
 	if f.failOps&ev.Op != 0 && (strings.HasPrefix(ev.Name, f.failPrefix) || ev.OldName != "" && strings.HasPrefix(ev.OldName, f.failPrefix)) {
 		ev.Err = f.failErr
 	}
@@ -213,12 +271,14 @@ func (f *FS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	if err := f.injected(Event{Op: OpWrite, Name: name, Size: len(data)}); err != nil {
 		return pathErr("writefile", name, err)
 	}
-	var prev []byte
-	if exists {
-		prev = old.data
+	if !exists {
+		f.prev[name] = nil
+		f.entries[name] = &entry{data: slices.Clone(data), mode: perm.Perm(), modTime: modTime}
+		return nil
 	}
-	f.prev[name] = prev
-	f.entries[name] = &entry{data: slices.Clone(data), mode: perm.Perm(), modTime: modTime}
+	f.prev[name] = old.data
+	old.data = slices.Clone(data)
+	old.mode = perm.Perm()
 	return nil
 }
 
@@ -299,6 +359,130 @@ func (f *FS) Rename(oldname, newname string) error {
 	return nil
 }
 
+// Sync makes the named file's contents durable, or for a directory, the
+// names in it, as they are now. go-linux calls it for each guest
+// fsync(2) or fdatasync(2) on the mount.
+//
+// A file's name is durable only once its directory is synced. A
+// directory's durable names stay its own when it is renamed, so a
+// renamed directory's synced files survive under its new name once
+// that name is durable.
+func (f *FS) Sync(name string) error {
+	if !fs.ValidPath(name) {
+		return pathErr("sync", name, fs.ErrInvalid)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e, ok := f.entries[name]
+	if !ok {
+		return pathErr("sync", name, fs.ErrNotExist)
+	}
+	if err := f.injected(Event{Op: OpSync, Name: name}); err != nil {
+		return pathErr("sync", name, err)
+	}
+	if !e.isDir() {
+		e.synced = e.data
+		return nil
+	}
+	names := map[string]*entry{}
+	for k, c := range f.entries {
+		if k != "." && path.Dir(k) == name {
+			names[path.Base(k)] = c
+		}
+	}
+	e.names = names
+	return nil
+}
+
+// PowerCut makes f what a disk would hold after power failed just after
+// the first n of the changes in [FS.Events]: of each file, its durable
+// contents, under its durable names. The changes after the first n are
+// lost, whether or not the guest saw them succeed.
+//
+// keep chooses how much of each file's unsynced contents survive
+// nonetheless, as writes in flight at the cut may: given the number of
+// bytes from the first one that differs from the durable contents to
+// the end of the file, it returns how many of them, in order, to keep.
+// A nil keep keeps none.
+//
+// n must be at least the length of Events at the latest PowerCut: a
+// power cut cannot happen before the one before it.
+func (f *FS) PowerCut(n int, keep func(name string, unsynced int) int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if n < f.base || n > len(f.events) {
+		return fmt.Errorf("linuxtest: power cut after %d changes, want %d to %d", n, f.base, len(f.events))
+	}
+	st := fsState{entries: f.entries}
+	if n < len(f.events) {
+		st = f.hist[n-f.base]
+	}
+	// Walk the durable names from the root, parents before their
+	// children. A file may survive under several names, as after a
+	// rename synced in one directory but not the other; a directory
+	// survives under the first name found, which also ends any cycle.
+	root := st.entries["."]
+	survived := map[*entry]*entry{root: {mode: root.mode, modTime: root.modTime}}
+	entries := map[string]*entry{".": survived[root]}
+	type durableDir struct {
+		name string
+		e    *entry
+	}
+	for dirs := []durableDir{{".", root}}; len(dirs) > 0; dirs = dirs[1:] {
+		dir := dirs[0]
+		d := survived[dir.e]
+		d.names = map[string]*entry{}
+		for _, base := range slices.Sorted(maps.Keys(dir.e.names)) {
+			e := dir.e.names[base]
+			name := path.Join(dir.name, base)
+			c, ok := survived[e]
+			if ok && e.isDir() {
+				continue
+			}
+			if !ok {
+				c = &entry{mode: e.mode, modTime: e.modTime}
+				if !e.isDir() {
+					c.data = kept(name, e.synced, e.data, keep)
+					c.synced = c.data
+				}
+				survived[e] = c
+			}
+			entries[name] = c
+			d.names[base] = c
+			if e.isDir() {
+				dirs = append(dirs, durableDir{name, e})
+			}
+		}
+	}
+	f.entries = entries
+	f.prev = map[string][]byte{}
+	f.hist = nil
+	f.base = len(f.events)
+	return nil
+}
+
+// kept returns the contents a power cut leaves of a file whose durable
+// contents are synced and latest contents data: synced, overwritten
+// with as much of data's unsynced bytes as keep chooses.
+func kept(name string, synced, data []byte, keep func(string, int) int) []byte {
+	lo := 0
+	for lo < len(synced) && lo < len(data) && synced[lo] == data[lo] {
+		lo++
+	}
+	if lo == len(data) && len(data) == len(synced) || keep == nil {
+		return synced
+	}
+	m := min(max(keep(name, len(data)-lo), 0), len(data)-lo)
+	if m == 0 {
+		return synced
+	}
+	out := slices.Clone(data[:lo+m])
+	if len(synced) > lo+m {
+		out = append(out, synced[lo+m:]...)
+	}
+	return out
+}
+
 // Chmod changes the mode of the named file.
 func (f *FS) Chmod(name string, mode fs.FileMode) error {
 	if !fs.ValidPath(name) {
@@ -357,10 +541,11 @@ func (f *FS) Tear(name string, n int) (size int, ok bool) {
 	if !ok || len(e.data)-prev < 2 {
 		return 0, false
 	}
-	if n < 0 {
-		n = -n
+	rem := n % (len(e.data) - prev - 1)
+	if rem < 0 {
+		rem = -rem
 	}
-	cut := prev + 1 + n%(len(e.data)-prev-1)
+	cut := prev + 1 + rem
 	e.data = e.data[:cut:cut]
 	return cut, true
 }
@@ -379,11 +564,12 @@ func (f *FS) Corrupt(name string, n int, mask byte) bool {
 	if mask == 0 {
 		mask = 0x55
 	}
-	if n < 0 {
-		n = -n
+	rem := n % (len(e.data) - prev)
+	if rem < 0 {
+		rem = -rem
 	}
 	e.data = slices.Clone(e.data)
-	e.data[prev+n%(len(e.data)-prev)] ^= mask
+	e.data[prev+rem] ^= mask
 	return true
 }
 

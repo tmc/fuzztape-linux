@@ -1,4 +1,4 @@
-github.com/goccy/go-linux v0.1.1 h1:s2i875vpeBjCZloOiAAODJG5c3GKWr5/Leq50gneOuc=
-github.com/goccy/go-linux v0.1.1/go.mod h1:FrupYzLyGH3GpWsQtK1+2DVwEhB/zYHhZxxRhQtDj9k=
 github.com/goccy/linuxwasm2go v0.1.0 h1:QJdvZI3+VVniyGU5iNpJ4dGQjndVVFxsz9+Ed3/82EI=
 github.com/goccy/linuxwasm2go v0.1.0/go.mod h1:zWUfv+mJ5rRb6ghj15dSuWJsJrL3ImO78Oxab91+VGg=
+github.com/tmc/go-linux v0.1.2-0.20261209164323-1644518f9a5e h1:4ZDxePczPJLDBOd7VSYrCFa3I8eTSfL3QOOeJgfHNHM=
+github.com/tmc/go-linux v0.1.2-0.20261209164323-1644518f9a5e/go.mod h1:FrupYzLyGH3GpWsQtK1+2DVwEhB/zYHhZxxRhQtDj9k=
