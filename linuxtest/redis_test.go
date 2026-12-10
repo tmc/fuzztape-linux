@@ -243,7 +243,7 @@ func TestRedis(t *testing.T) {
 func TestRedisFindsAOFFault(t *testing.T) {
 	fix := redisFixture(t)
 	// fault, set, set: the second write after the fault is refused.
-	checkFinds(t, "TestRedisFaults", redisMachine(fix, true), 3)
+	checkFinds(t, "TestRedisFaults", redisMachine(fix, true), ops(3))
 }
 
 func TestRedisFaults(t *testing.T) {

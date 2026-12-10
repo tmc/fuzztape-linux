@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -127,6 +129,7 @@ type sqliteState struct {
 	open    *sqliteTxn        // the transaction in progress, if any
 
 	stats *sqliteStats
+	repro func(TxtarSpec) // if non-nil, given a replay of each lost commit
 }
 
 // sqliteStats counts, over a run's cases, the faults that fired.
@@ -279,6 +282,7 @@ func (s *sqliteState) powerCut(n, keep int) {
 
 	s.boot()
 	if got := s.do("PRAGMA integrity_check;"); !slices.Equal(got, []string{"ok"}) {
+		s.reportLoss(after)
 		t.Fatalf("after a cut at change %d of %d: integrity_check: %q", cut-base, before-base, got)
 	}
 	got := s.rows()
@@ -317,9 +321,30 @@ func (s *sqliteState) powerCut(n, keep int) {
 	s.stats.mu.Unlock()
 	if !ok {
 		t.Logf("disk before the cut: %s; after: %s", sizes(disk), sizes(after))
+		s.reportLoss(after)
 		t.Fatalf("after a cut at change %d of %d: rows %s, want %s", cut-base, before-base, rowString(got), rowString(committed))
 	}
 	s.durable = committed
+}
+
+// sqliteCheck is what a replay of a lost commit asks sqlite3.
+const sqliteCheck = "PRAGMA integrity_check; SELECT count(*) FROM kv; SELECT k || '=' || v FROM kv ORDER BY k;"
+
+// reportLoss gives s.repro the disk as a power cut left it, before any
+// sqlite3 opened it, and a shell command that opens it in s.mode and
+// prints what sqliteCheck prints now, after this sqlite3 recovered it.
+func (s *sqliteState) reportLoss(disk map[string]string) {
+	if s.repro == nil {
+		return
+	}
+	fsys := NewFS()
+	for name, data := range disk {
+		if err := fsys.WriteFile(name, []byte(data), 0o644); err != nil {
+			s.t.Fatalf("copy the disk: %v", err)
+		}
+	}
+	cmd := "sqlite3 -bail /data/db <<'EOF'\n.output /dev/null\n" + s.mode.journal + "\n.output stdout\n" + sqliteCheck + "\nEOF"
+	s.repro(TxtarSpec{FS: fsys, Commands: []string{cmd}, Expected: strings.Join(s.do(sqliteCheck), "\n")})
 }
 
 // files returns the contents of every file in f.
@@ -387,11 +412,13 @@ func (p sqlitePut) String() string { return fmt.Sprintf("%s=%dx%d", p.key, p.val
 
 func (p sqlitePut) value() string { return strings.Repeat(strconv.Itoa(p.val)+".", p.size) }
 
-func sqliteMachine(fix *Fixture, mode sqliteMode, stats *sqliteStats) fuzztape.Machine[*sqliteState] {
+// sqliteMachine returns a Machine testing SQLite in mode. If repro is
+// non-nil, a case that loses a commit gives it a replay of the loss.
+func sqliteMachine(fix *Fixture, mode sqliteMode, stats *sqliteStats, repro func(TxtarSpec)) fuzztape.Machine[*sqliteState] {
 	return fuzztape.Machine[*sqliteState]{
 		Name: "FuzzSQLite-" + mode.name,
 		Init: func(t *fuzztape.T) *sqliteState {
-			s := &sqliteState{t: t, fix: fix, mode: mode, fs: NewFS(), durable: map[string]string{}, stats: stats}
+			s := &sqliteState{t: t, fix: fix, mode: mode, fs: NewFS(), durable: map[string]string{}, stats: stats, repro: repro}
 			stats.mu.Lock()
 			stats.cases++
 			stats.mu.Unlock()
@@ -436,9 +463,65 @@ func TestSQLite(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			stats := new(sqliteStats)
 			start := time.Now()
-			sqliteMachine(fix, sqliteModeNamed(t, name), stats).Run(t, iters(100))
+			sqliteMachine(fix, sqliteModeNamed(t, name), stats, nil).Run(t, iters(100))
 			t.Logf("%v; %v per case", stats, time.Since(start)/time.Duration(max(stats.cases, 1)))
 		})
+	}
+}
+
+// sqliteMaxOps bounds the ops a shrunk SQLite failure needs, by its
+// kind, and reports whether it is a failure TestSQLiteFindsLostCommit
+// looks for: a lost acknowledged row, or a damaged database. A lost
+// row needs 3 ops: put, commit, powercut. A database that sqlite3 finds
+// malformed, or whose integrity_check fails, may need 4: in delete-off
+// a search can find put, put, commit, powercut, and deleting either put
+// turns it into a lost row, a different failure, so the shrinker keeps
+// both. Any other failure, such as "no such table: kv" from a machine
+// that never made a commit durable, is not what the test looks for.
+func sqliteMaxOps(failure error) (int, bool) {
+	switch sqliteFailureKind(failure) {
+	case sqliteLostRow:
+		return 3, true
+	case sqliteDamaged:
+		return 4, true
+	}
+	return 0, false
+}
+
+// The kinds of SQLite failure TestSQLiteFindsLostCommit looks for.
+const (
+	sqliteLostRow = "lost row"
+	sqliteDamaged = "damaged database"
+)
+
+// sqliteFailureKind returns sqliteLostRow, sqliteDamaged or "".
+func sqliteFailureKind(failure error) string {
+	msg := failure.Error()
+	switch {
+	case strings.Contains(msg, ": rows ") && strings.Contains(msg, ", want "):
+		return sqliteLostRow
+	case strings.Contains(msg, "database disk image is malformed"),
+		strings.Contains(msg, ": integrity_check: "):
+		return sqliteDamaged
+	}
+	return ""
+}
+
+func TestSQLiteMaxOps(t *testing.T) {
+	tests := []struct {
+		failure string
+		want    int
+		wantOK  bool
+	}{
+		{"apply (op 2): after a cut at change 15 of 15: rows {}, want {a=0x1}", 3, true},
+		{"apply (op 3): sqlite3 exited running \"PRAGMA integrity_check;\": Error: in prepare, database disk image is malformed (11)", 4, true},
+		{"apply (op 3): after a cut at change 9 of 20: integrity_check: [\"*** in database main ***\"]", 4, true},
+		{"apply: sqlite3 exited running \"BEGIN; INSERT OR REPLACE INTO kv VALUES('a', '0.');\": Parse error near line 3: no such table: kv", 0, false},
+	}
+	for _, tt := range tests {
+		if got, ok := sqliteMaxOps(errors.New(tt.failure)); got != tt.want || ok != tt.wantOK {
+			t.Errorf("sqliteMaxOps(%q) = %d, %v, want %d, %v", tt.failure, got, ok, tt.want, tt.wantOK)
+		}
 	}
 }
 
@@ -448,14 +531,156 @@ func TestSQLite(t *testing.T) {
 // does not sync the directory after it deletes the journal to commit,
 // so a cut can bring back the journal and with it roll the commit back
 // (https://sqlite.org/pragma.html#pragma_synchronous; EXTRA syncs it).
+//
+// Each lost row is written as a txtar replay to the test's artifact
+// directory (go test -artifacts keeps it) and replayed 10 times. A
+// damaged database, which sqlite3 may refuse to open, is not.
 func TestSQLiteFindsLostCommit(t *testing.T) {
 	fix := sqliteFixture(t)
 	for _, name := range []string{"delete-off", "wal-off", "delete"} {
 		t.Run(name, func(t *testing.T) {
-			// put, commit, powercut.
-			checkFinds(t, "TestSQLiteLosesCommit", sqliteMachine(fix, sqliteModeNamed(t, name), new(sqliteStats)), 3, "LINUXTEST_SQLITE_MODE="+name)
+			mode := sqliteModeNamed(t, name)
+			_, seed := checkFinds(t, "TestSQLiteLosesCommit", sqliteMachine(fix, mode, new(sqliteStats), nil), sqliteMaxOps, "LINUXTEST_SQLITE_MODE="+name)
+			checkLostCommitReplay(t, fix, mode, name, seed)
 		})
 	}
+}
+
+// checkLostCommitReplay reruns the shrunk input seed in mode and, if it
+// loses a row, writes the loss as a txtar replay and checks it replays.
+func checkLostCommitReplay(t *testing.T, fix *Fixture, mode sqliteMode, name string, seed []byte) {
+	t.Helper()
+	var spec *TxtarSpec
+	r := sqliteMachine(fix, mode, new(sqliteStats), func(s TxtarSpec) { spec = &s }).Exec(seed)
+	// The skip follows the kind checkFinds classified, not a missing
+	// replay: a lost row without one still fails.
+	if r.Failure != nil {
+		if kind := sqliteFailureKind(r.Failure); kind == sqliteDamaged {
+			t.Logf("failure kind %q: no txtar replay written, as a replay covers only a lost row: %v", kind, r.Failure)
+			return
+		}
+	}
+	if r.Failure == nil || spec == nil {
+		t.Fatalf("shrunk input %x: failure %v, replay %v; want both", seed, r.Failure, spec != nil)
+	}
+	spec.Comment = fmt.Sprintf("SQLite in %s mode (%s) loses a commit to a power cut:\n%v\nreplay: LINUXTEST_SQLITE=1 go test -run TestSQLiteReplayLostCommit -sqlite.txtar=FILE", name, mode.pragmas(mode.synchronous), r.Failure)
+	spec.Records = r.Records
+	archive, err := ExportTxtar(*spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.ArtifactDir(), "sqlite-lost-commit-"+name+".txtar")
+	if err := os.WriteFile(file, archive, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("wrote %s (%d bytes)", file, len(archive))
+	checkReplayLostCommit(t, fix, archive, name == "delete")
+}
+
+var sqliteTxtar = flag.String("sqlite.txtar", "", "txtar file for TestSQLiteReplayLostCommit to replay in place of the one it makes")
+
+// TestSQLiteReplayLostCommit makes a txtar replay of a lost commit in
+// DELETE mode with synchronous=FULL: put a=0x1, commit, and a power cut
+// after the latest change, keeping no unsynced bytes. It replays it 10
+// times, and checks that it does not replay with a different
+// expected.txt or without the rollback journal. With -sqlite.txtar it
+// replays that file instead, such as one TestSQLiteFindsLostCommit
+// wrote.
+func TestSQLiteReplayLostCommit(t *testing.T) {
+	fix := sqliteFixture(t)
+	if *sqliteTxtar != "" {
+		archive, err := os.ReadFile(*sqliteTxtar)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkReplayLostCommit(t, fix, archive, bytes.Contains(archive, []byte("journal_mode=DELETE; PRAGMA synchronous=FULL;")))
+		return
+	}
+
+	mode := sqliteModeNamed(t, "delete")
+	var spec *TxtarSpec
+	m := sqliteMachine(fix, mode, new(sqliteStats), func(s TxtarSpec) { spec = &s })
+	init := m.Init
+	m.Init = func(t *fuzztape.T) *sqliteState {
+		s := init(t)
+		p := sqlitePut{"a", 0, 1}
+		s.change(p.key, p.value())
+		s.commit()
+		s.powerCut(0, 0)
+		return s
+	}
+	r := m.Exec(nil)
+	if r.Failure == nil || spec == nil {
+		t.Fatalf("put %v, commit, powercut n=0: failure %v, replay %v; want both", sqlitePut{"a", 0, 1}, r.Failure, spec != nil)
+	}
+	spec.Comment = fmt.Sprintf("SQLite in delete mode (%s) loses a commit to a power cut:\n%v\nops: put a=0x1, commit, powercut n=0 keep=0/4", mode.pragmas(mode.synchronous), r.Failure)
+	archive, err := ExportTxtar(*spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.ArtifactDir(), "sqlite-lost-commit-delete.txtar")
+	if err := os.WriteFile(file, archive, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("wrote %s (%d bytes)", file, len(archive))
+	checkReplayLostCommit(t, fix, archive, true)
+
+	const marker = "-- expected.txt --\n"
+	k := bytes.LastIndex(archive, []byte(marker))
+	if k < 0 {
+		t.Fatalf("no %q in the archive", marker)
+	}
+	tampered := append(slices.Clip(archive[:k+len(marker)]), "ok\n1\na=0.\n"...)
+	if err := ReplayTxtar(context.Background(), fix, linux.Config{}, tampered); err == nil {
+		t.Fatalf("replay with the commit in expected.txt matched too")
+	} else {
+		t.Logf("with the commit in expected.txt, as wanted, it does not: %v", err)
+	}
+}
+
+// checkReplayLostCommit checks that archive replays 10 times out of 10,
+// and, if it holds a rollback journal, that it does not replay without
+// one: the journal is what loses the commit. If journal is set, the
+// archive must hold one.
+func checkReplayLostCommit(t *testing.T, fix *Fixture, archive []byte, journal bool) {
+	t.Helper()
+	ctx := context.Background()
+	for i := range 10 {
+		if err := ReplayTxtar(ctx, fix, linux.Config{}, archive); err != nil {
+			t.Fatalf("replay %d: %v", i+1, err)
+		}
+	}
+	t.Logf("replayed 10/10")
+	if noJournal, ok := dropTxtarFile(archive, "files/db-journal.b64"); ok {
+		err := ReplayTxtar(ctx, fix, linux.Config{}, noJournal)
+		if err == nil {
+			t.Fatalf("replay without the journal reproduced the loss too")
+		}
+		t.Logf("without the journal, as wanted, it does not: %v", err)
+	} else if journal {
+		t.Fatalf("no rollback journal to replay without")
+	}
+}
+
+// dropTxtarFile returns archive without the named file, and whether it
+// had a non-empty one.
+func dropTxtarFile(archive []byte, name string) ([]byte, bool) {
+	marker := []byte("-- " + name + " --\n")
+	i := bytes.Index(archive, marker)
+	if i < 0 {
+		return archive, false
+	}
+	rest := archive[i+len(marker):]
+	n := bytes.Index(rest, []byte("\n-- "))
+	if n < 0 {
+		n = len(rest)
+	} else {
+		n++
+	}
+	if len(bytes.TrimSpace(rest[:n])) == 0 {
+		return archive, false
+	}
+	return slices.Concat(archive[:i], rest[n:]), true
 }
 
 func TestSQLiteLosesCommit(t *testing.T) {
@@ -463,6 +688,6 @@ func TestSQLiteLosesCommit(t *testing.T) {
 		t.Skip("run by TestSQLiteFindsLostCommit")
 	}
 	stats := new(sqliteStats)
-	sqliteMachine(sqliteFixture(t), sqliteModeNamed(t, os.Getenv("LINUXTEST_SQLITE_MODE")), stats).Run(t, 200)
+	sqliteMachine(sqliteFixture(t), sqliteModeNamed(t, os.Getenv("LINUXTEST_SQLITE_MODE")), stats, nil).Run(t, 200)
 	t.Logf("%v", stats)
 }

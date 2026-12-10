@@ -115,7 +115,7 @@ func TestWALFindsTornRecord(t *testing.T) {
 	// The shortest failures are put, powercut, get (a torn record read
 	// back) and put, powercut, put, get (a record written after a torn
 	// one); which one the search reaches depends on the seed.
-	checkFinds(t, "TestWALBuggy", walMachine(true), 4)
+	checkFinds(t, "TestWALBuggy", walMachine(true), ops(4))
 }
 
 func TestWALBuggy(t *testing.T) {

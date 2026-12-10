@@ -114,7 +114,7 @@ func TestKVFindsCompactionBug(t *testing.T) {
 		t.Skip("boots a machine")
 	}
 	// put a 0 ×4, put a 1, get a is the shortest failure.
-	checkFinds(t, "TestKVBuggy", kvMachine(true), 6)
+	checkFinds(t, "TestKVBuggy", kvMachine(true), ops(6))
 }
 
 func TestKVBuggy(t *testing.T) {

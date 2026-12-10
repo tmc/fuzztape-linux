@@ -451,7 +451,7 @@ func TestJQFindsPlant(t *testing.T) {
 	// at times keeps a passing op before it: TestJQPlanted with
 	// -fuzztape.seed=1796851771425564000 shrinks to 2 ops, though its
 	// last 15 bytes fail alone.
-	r := checkFinds(t, "TestJQPlanted", jqMachine(p, true), 2, "LINUXTEST_JQ=1")
+	r, _ := checkFinds(t, "TestJQPlanted", jqMachine(p, true), ops(2), "LINUXTEST_JQ=1")
 	t.Logf("find+shrink+10 replays: %v wall", time.Since(start))
 	// The failure must be the plant, not some other difference: a
 	// number the normalizer prints in scientific notation with exponent

@@ -61,10 +61,12 @@ func readSeed(t *testing.T, file string) []byte {
 }
 
 // checkFinds runs the named child test, which runs a Machine expected
-// to fail, and checks that it failed, shrank to at most maxOps ops, and
-// that the shrunk input fails m the same way 10 times out of 10. It
-// returns the shrunk input's result.
-func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps int, env ...string) fuzztape.Result {
+// to fail, and checks that it failed in a way the test looks for, that
+// it shrank to at most the ops that failure needs, and that the shrunk
+// input fails m the same way 10 times out of 10. maxOps returns that
+// bound for a failure, and false for a failure the test does not look
+// for. checkFinds returns the shrunk input's result and the input.
+func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps func(failure error) (int, bool), env ...string) (fuzztape.Result, []byte) {
 	t.Helper()
 	out, failed, seeds := runChild(t, name, m.Name, env...)
 	if !failed || len(seeds) != 1 {
@@ -77,8 +79,12 @@ func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps 
 	if first.Failure == nil {
 		t.Fatalf("shrunk input %x passes here; child output:\n%s", seeds[0], out)
 	}
-	if n := len(first.Records); n > maxOps {
-		t.Errorf("shrunk input has %d ops, want at most %d: %v\ninput %x\nchild:\n%s", n, maxOps, first.Records, seeds[0], out)
+	max, ok := maxOps(first.Failure)
+	if !ok {
+		t.Fatalf("shrunk input fails with %v, not a failure the test looks for: %v\ninput %x\nchild:\n%s", first.Failure, first.Records, seeds[0], out)
+	}
+	if n := len(first.Records); n > max {
+		t.Errorf("shrunk input has %d ops, want at most %d for %v: %v\ninput %x\nchild:\n%s", n, max, first.Failure, first.Records, seeds[0], out)
 	}
 	want := first.Failure.Error()
 	for i := 1; i < 10; i++ {
@@ -86,8 +92,13 @@ func checkFinds[S any](t *testing.T, name string, m fuzztape.Machine[S], maxOps 
 			t.Fatalf("replay %d: %v, want %q", i+1, r.Failure, want)
 		}
 	}
-	t.Logf("shrunk to %d ops, replayed 10/10: %s", len(first.Records), want)
-	return first
+	t.Logf("shrunk to %d ops %v, replayed 10/10: %s", len(first.Records), first.Records, want)
+	return first, seeds[0]
+}
+
+// ops returns a bound of n ops for checkFinds, for any failure.
+func ops(n int) func(error) (int, bool) {
+	return func(error) (int, bool) { return n, true }
 }
 
 // mustExec runs a program in vm and fails t on an error or a non-zero
