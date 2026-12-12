@@ -16,6 +16,7 @@ import (
 type Fixture struct {
 	config linux.Config
 	snap   *linux.Snapshot
+	cache  *linux.JITCache // owned by the fixture
 }
 
 // NewFixture boots a machine with config, calls setup on it, and saves
@@ -26,6 +27,9 @@ type Fixture struct {
 // [linux.Machine.Exec] or a [linux.Cmd] does not survive it, so a server
 // must detach (daemonize, or start in the background from a shell).
 // Connections and files open on a [linux.Mount] do not survive either.
+//
+// If JIT is enabled without a cache, NewFixture creates one for machines
+// restored with the default CPU settings. Call [Fixture.Close] after use.
 func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context.Context, vm *linux.Machine) error) (*Fixture, error) {
 	vm, err := linux.New(config)
 	if err != nil {
@@ -46,7 +50,18 @@ func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context
 	if err := snap.PrepareCoW(); err != nil {
 		return nil, fmt.Errorf("linuxtest: snapshot: %w", err)
 	}
-	return &Fixture{config: config, snap: snap}, nil
+	f := &Fixture{config: config, snap: snap}
+	if config.CPU.JIT && config.CPU.JITCache == nil {
+		f.cache = linux.NewJITCache()
+		f.config.CPU.JITCache = f.cache
+	}
+	return f, nil
+}
+
+// Close releases the JIT cache created by [NewFixture].
+// It leaves a caller-supplied cache open.
+func (f *Fixture) Close() error {
+	return f.cache.Close()
 }
 
 // Snapshot returns the saved machine.

@@ -25,6 +25,7 @@ func Example() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer fix.Close()
 	for i := range 2 {
 		vm, err := fix.Restore(linux.Config{})
 		if err != nil {
