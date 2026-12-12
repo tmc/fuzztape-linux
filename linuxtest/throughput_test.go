@@ -1,0 +1,89 @@
+package linuxtest
+
+import (
+	"math/rand/v2"
+	"os"
+	"testing"
+	"time"
+
+	linux "github.com/goccy/go-linux"
+	"github.com/tmc/fuzztape"
+)
+
+// fixedTapes returns n tapes of size bytes, the same in every run.
+func fixedTapes(n, size int) [][]byte {
+	r := rand.New(rand.NewPCG(1, 2))
+	tapes := make([][]byte, n)
+	for i := range tapes {
+		tapes[i] = make([]byte, size)
+		for j := range tapes[i] {
+			tapes[i][j] = byte(r.Uint32())
+		}
+	}
+	return tapes
+}
+
+// throughput runs fixed cases of m end to end, one per iteration, and
+// reports them a second, and the share of them that failed.
+func throughput[S any](b *testing.B, m fuzztape.Machine[S]) {
+	tapes := fixedTapes(64, 512)
+	i, failed := 0, 0
+	for b.Loop() {
+		if res := m.Exec(tapes[i%len(tapes)]); res.Failure != nil {
+			failed++
+		}
+		i++
+	}
+	b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "cases/s")
+	b.ReportMetric(float64(failed)/float64(b.N), "failed/case")
+}
+
+// execMachine is a case of one restored machine and one program run in
+// it. It adds the time spent in Init to *init.
+func execMachine(fix *Fixture, init *time.Duration) fuzztape.Machine[*linux.Machine] {
+	return fuzztape.Machine[*linux.Machine]{
+		Name: "Exec",
+		Init: func(t *fuzztape.T) *linux.Machine {
+			start := time.Now()
+			vm := fix.Init(t, linux.Config{})
+			*init += time.Since(start)
+			return vm
+		},
+		Ops: []fuzztape.Op[*linux.Machine]{
+			fuzztape.NewOp("echo", fuzztape.IntRange(0, 99), func(t *fuzztape.T, vm *linux.Machine, n int) {
+				mustExec(t, vm, "echo", "x")
+			}),
+		},
+		MaxOps: 1,
+	}
+}
+
+// BenchmarkFuzzThroughput measures fuzztape cases a second through a
+// Fixture, end to end:
+//
+//   - exec: restore a machine and run one program in it.
+//   - jq: one case of TestJQ, up to four documents through a shared
+//     jq Pipe (LINUXTEST_JQ=1).
+//   - sqlite: one case of TestSQLite in its delete mode, up to 16
+//     changes, commits and power cuts (LINUXTEST_SQLITE=1).
+func BenchmarkFuzzThroughput(b *testing.B) {
+	b.Run("exec", func(b *testing.B) {
+		var init time.Duration
+		throughput(b, execMachine(baseFixture(b), &init))
+		b.ReportMetric(float64(init.Nanoseconds())/float64(b.N), "init-ns/case")
+	})
+	b.Run("jq", func(b *testing.B) {
+		if os.Getenv("LINUXTEST_JQ") != "1" {
+			b.Skip("set LINUXTEST_JQ=1")
+		}
+		p := jqFixture(b).Pipe(b, linux.Config{}, "/jq", "-c", "--unbuffered", ".")
+		throughput(b, jqMachine(p, false))
+	})
+	b.Run("sqlite", func(b *testing.B) {
+		if os.Getenv("LINUXTEST_SQLITE") != "1" {
+			b.Skip("set LINUXTEST_SQLITE=1")
+		}
+		fix := sqliteFixture(b)
+		throughput(b, sqliteMachine(fix, sqliteModeNamed(b, "delete"), &sqliteStats{}, nil))
+	})
+}
