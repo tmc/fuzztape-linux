@@ -21,6 +21,12 @@ README, "License". This module's own code is MIT.
   Init: func(t *fuzztape.T) *linux.Machine { return fix.Init(t, linux.Config{}) },
   ```
 
+  A fixture made with `linux.SystemConfig{Deterministic: true}` restores
+  deterministic machines: the same clock and random numbers in each, and
+  the same scheduling of the guest's processes. To vary the random
+  numbers by case, draw the seed from the tape:
+  `linux.SystemConfig{Deterministic: true, Seed: int64(t.Uint64())}`.
+
 - `FS` is an in-memory file system to mount in the machine.
   - Its changes can fail on demand: `Fail(OpWrite|OpRename, "wal/", syscall.ENOSPC)`. The guest sees the errno from its own write, rename, unlink or mkdir.
   - `Tear` and `Corrupt` damage the latest write to a file, as a power cut would. A test then mounts the same `FS` on a freshly restored machine to check recovery.
@@ -51,9 +57,18 @@ README, "License". This module's own code is MIT.
   durable, and `Tear` models only the in-flight last write.
 - A shared writable mmap of a file on a mount fails, so SQLite's WAL
   mode needs `PRAGMA locking_mode=EXCLUSIVE` there.
-- A machine is not deterministic across restores: its clock is the
-  host's and its random numbers are reseeded. Single-process,
-  request/response programs replay exactly; racy ones may not.
+- A machine is deterministic across restores only with
+  `System.Deterministic`. Without it its clock is the host's and its
+  random numbers are reseeded; single-process, request/response
+  programs replay exactly, racy ones do not.
+- A deterministic machine keeps to lockstep with the host only while
+  each command finishes or idles within a second of host time. A guest
+  that keeps busy longer, as on a loaded host, goes on in a way that
+  depends on timing; `System.OnFallback` reports it. A `Pipe` is not in
+  lockstep at all: its first request waits that second, and every
+  request falls back.
+- A deterministic machine's clock starts at a fixed date and advances
+  20 µs each time the guest reads it, not with the host's time.
 - go-linux is at v0.1.x.
 
 ## Name

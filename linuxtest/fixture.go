@@ -54,7 +54,19 @@ func (f *Fixture) Snapshot() *linux.Snapshot { return f.snap }
 
 // Restore returns a new machine continuing the saved one, with config as
 // [linux.Restore] takes it, except that a nil config.Image is the
-// fixture's image and a zero config.CPU is the fixture's.
+// fixture's image, and a zero config.CPU or config.System is the
+// fixture's.
+//
+// A fixture made with System.Deterministic set therefore restores
+// deterministic machines: each starts with the same random numbers
+// (from System.Seed) and the same clock, and replays a test case
+// exactly. To vary them by case, set a seed drawn from the case's tape:
+//
+//	Init: func(t *fuzztape.T) *linux.Machine {
+//		return fix.Init(t, linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: int64(t.Uint64())}})
+//	},
+//
+// A System.Rand of the fixture's is shared by its restored machines.
 //
 // Mounts and Programs are the restored machine's own. The network
 // config may allow something only if the fixture's machine had a
@@ -65,6 +77,9 @@ func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
 	}
 	if reflect.ValueOf(config.CPU).IsZero() {
 		config.CPU = f.config.CPU
+	}
+	if reflect.ValueOf(config.System).IsZero() {
+		config.System = f.config.System
 	}
 	vm, err := linux.Restore(f.snap, config)
 	if err != nil {
