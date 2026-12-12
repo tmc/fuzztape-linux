@@ -6,6 +6,7 @@ import (
 	stdnet "net"
 	"sync"
 
+	linux "github.com/goccy/go-linux"
 	"github.com/goccy/go-linux/net"
 	"github.com/tmc/fuzztape/faults"
 )
@@ -102,8 +103,11 @@ func (c *Conn) Close() error {
 //	config.Network.Connect = d.Connect
 //
 // Connect sees only what the machine's network rules allow (or Permit
-// permits), and nothing of a linux.Network: connections between
-// machines on one do not pass through it.
+// permits). Connections between the members of a linux.Network pass
+// through Intercept instead:
+//
+//	var backend linux.Network
+//	backend.SetIntercept(d.Intercept)
 //
 // The zero value dials the destination on the host's network.
 type Dialer struct {
@@ -132,6 +136,22 @@ func (d *Dialer) Connect(ctx context.Context, to net.Destination) (stdnet.Conn, 
 	if err != nil {
 		return nil, err
 	}
+	return d.add(c), nil
+}
+
+// Intercept makes the host's end of a connection between members of a
+// linux.Network, for linux.Network.SetIntercept. It wraps the
+// connection dial makes; Dial is not used.
+func (d *Dialer) Intercept(ctx context.Context, _ linux.NetworkDial, dial func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error) {
+	c, err := dial(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return d.add(c), nil
+}
+
+// add arms and lists a Conn wrapping c.
+func (d *Dialer) add(c stdnet.Conn) *Conn {
 	conn := newConn(c)
 	// Call arm without holding d.mu, so it may use the Dialer, and
 	// list the connection only once it is armed.
@@ -144,7 +164,7 @@ func (d *Dialer) Connect(ctx context.Context, to net.Destination) (stdnet.Conn, 
 	d.mu.Lock()
 	d.conns = append(d.conns, conn)
 	d.mu.Unlock()
-	return conn, nil
+	return conn
 }
 
 // Arm calls f with each later connection before the guest uses it, to

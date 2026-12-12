@@ -270,3 +270,46 @@ func TestGuestStall(t *testing.T) {
 		})
 	}
 }
+
+// TestNetworkIntercept checks that Intercept makes the host's end of a
+// connection between two machines on a linux.Network, which Connect
+// never sees, and that its faults reach the guest.
+func TestNetworkIntercept(t *testing.T) {
+	fix := networkFixture(t)
+	for _, tt := range []struct {
+		name      string
+		intercept bool
+		arm       func(*Conn)
+		ok        bool
+	}{
+		{"none", true, func(*Conn) {}, true},
+		{"timeout-read", true, func(c *Conn) { c.TimeoutRead() }, false},
+		{"not-set", false, func(c *Conn) { c.TimeoutRead() }, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var (
+				n linux.Network
+				d Dialer
+			)
+			d.Arm(tt.arm)
+			if tt.intercept {
+				n.SetIntercept(d.Intercept)
+			}
+			srv := fix.Init(t, linux.Config{Network: linux.NetworkConfig{Join: &n, Name: "srv"}})
+			mustExec(t, srv, "sh", "-c", `setsid nc -lk -p 80 -e sh -c 'read l; echo ok' </dev/null >/dev/null 2>&1 &
+				until netstat -ltn | grep -q ':80 '; do usleep 10000; done`)
+			app := fix.Init(t, linux.Config{Network: linux.NetworkConfig{Join: &n, Name: "app"}})
+			code, res := exitCode(t, app, "echo hi | timeout 5 nc srv 80 | grep -qx ok")
+			if (code == 0) != tt.ok {
+				t.Fatalf("exit %d (stderr %q), want success=%v", code, res.Stderr, tt.ok)
+			}
+			want := 1
+			if !tt.intercept {
+				want = 0
+			}
+			if got := len(d.Conns()); got != want {
+				t.Fatalf("Dialer made %d connections, want %d", got, want)
+			}
+		})
+	}
+}

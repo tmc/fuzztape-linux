@@ -25,8 +25,10 @@ README, "License". This module's own code is MIT.
   - Its changes can fail on demand: `Fail(OpWrite|OpRename, "wal/", syscall.ENOSPC)`. The guest sees the errno from its own write, rename, unlink or mkdir.
   - `Tear` and `Corrupt` damage the latest write to a file, as a power cut would. A test then mounts the same `FS` on a freshly restored machine to check recovery.
 - `Dialer` makes the host's end of the machine's network connections
-  (`linux.NetworkConfig.Connect`). Each is a `Conn` with the faults of
-  fuzztape's `faults.Conn`, and two changes go-linux's network stack needs:
+  (`linux.NetworkConfig.Connect`), and of connections between machines
+  on a `linux.Network` (`Network.SetIntercept(d.Intercept)`). Each is a
+  `Conn` with the faults of fuzztape's `faults.Conn`, and two changes
+  go-linux's network stack needs:
   - `CloseWrite` passes a guest's half-close through.
   - `Stall` delays traffic without an error. go-linux turns any read error other than EOF into a TCP reset, so a "timeout" fault is a reset to the guest.
 - `Pipe` keeps a program running in the machine and sends it requests,
@@ -49,8 +51,6 @@ README, "License". This module's own code is MIT.
   durable, and `Tear` models only the in-flight last write.
 - A shared writable mmap of a file on a mount fails, so SQLite's WAL
   mode needs `PRAGMA locking_mode=EXCLUSIVE` there.
-- Connections between machines on one `linux.Network` do not pass
-  through `NetworkConfig.Connect`, so a `Dialer` does not see them.
 - A machine is not deterministic across restores: its clock is the
   host's and its random numbers are reseeded. Single-process,
   request/response programs replay exactly; racy ones may not.
