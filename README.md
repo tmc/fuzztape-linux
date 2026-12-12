@@ -39,9 +39,10 @@ README, "License". This module's own code is MIT.
 
 - The guest's processor is emulated arm64: guest code runs about 40–200
   times slower than the host.
-- Restore is a full copy of the machine's memory. A small machine takes
-  about 2 ms on an Apple-silicon Mac and 7–10 ms on an arm64 Linux
-  server. The cost grows with the memory the guest uses.
+- A fixture's restores map its memory copy-on-write. Restoring a small
+  machine, running `true` in it and closing it takes about 5 ms on an
+  arm64 Linux server (`BenchmarkFixtureRestore`); with a full copy of
+  the memory it took 12 ms.
 - go-linux v0.1.x passes no fsync through to a mounted `FS`; the
   `github.com/tmc/go-linux` fork pinned in `go.mod` adds fsync
   passthrough, which `FS.PowerCut` needs. Without it nothing is ever

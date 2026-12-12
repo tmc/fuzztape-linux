@@ -41,6 +41,11 @@ func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context
 	if err != nil {
 		return nil, fmt.Errorf("linuxtest: snapshot: %w", err)
 	}
+	// Restores map the snapshot's memory copy-on-write instead of
+	// copying it.
+	if err := snap.PrepareCoW(); err != nil {
+		return nil, fmt.Errorf("linuxtest: snapshot: %w", err)
+	}
 	return &Fixture{config: config, snap: snap}, nil
 }
 
