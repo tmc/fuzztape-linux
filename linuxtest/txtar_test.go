@@ -168,3 +168,55 @@ func TestExportReplayTxtarPlainText(t *testing.T) {
 		t.Fatalf("ReplayTxtar: %v", err)
 	}
 }
+
+func TestTxtarFiles(t *testing.T) {
+	f := NewFS()
+	if err := f.Mkdir("empty", 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"log": "abc", "log.b64": "hello world\n", "run": "#!/bin/sh\necho yes\n"} {
+		if err := f.WriteFile(name, []byte(data), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, s := range []TxtarSpec{
+		{FS: NewFS(), Mount: "/empty", Commands: []string{"test -d /empty && echo yes"}, Expected: "yes"},
+		{FS: f, Commands: []string{"cd /data && test -d empty && stat -c %a empty && cat log log.b64 && stat -c %a run"}, Expected: "700\nabchello world\n755"},
+	} {
+		a, err := ExportTxtar(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ReplayTxtar(t.Context(), baseFixture(t), linux.Config{}, a); err != nil {
+			t.Errorf("%s: %v", a, err)
+		}
+	}
+}
+
+func TestTxtarAmbiguity(t *testing.T) {
+	for _, a := range []string{"-- files/a --\nx\n-- files/a --\ny\n", "-- files/a --\na\n-- files/a.b64 --\nYQ==\n"} {
+		err := ReplayTxtar(t.Context(), new(Fixture), linux.Config{}, []byte(a+"-- commands.sh --\n-- expected.txt --\n"))
+		if err == nil || !strings.Contains(err.Error(), "duplicate") {
+			t.Errorf("duplicate: %v", err)
+		}
+	}
+	if _, err := ExportTxtar(TxtarSpec{Expected: "-- extra --\r\n"}); err == nil {
+		t.Error("accepted marker in expected output")
+	}
+}
+
+func TestTxtarScriptStatus(t *testing.T) {
+	for _, tt := range []struct{ script, want string }{
+		{"exit 23", "exited 23"},
+		{"kill -KILL $$", "signal"},
+	} {
+		a, err := ExportTxtar(TxtarSpec{Commands: []string{tt.script}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = ReplayTxtar(t.Context(), baseFixture(t), linux.Config{}, a)
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Fatalf("%q: got %v, want %q", tt.script, err, tt.want)
+		}
+	}
+}
