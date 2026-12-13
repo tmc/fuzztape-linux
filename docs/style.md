@@ -10,6 +10,8 @@ description: Check a documented guest scenario and preview the site before shari
 
 ## Preview the site
 
+This site targets md2html. Its navigation uses README pages directly.
+
 From the repository root, use Bash, Node 22 or later, mdvet and md2html
 with navigation and llms support. The build runs `style-gates.sh` and
 checks links with mdvet. Set `CHROME` to the browser executable outside

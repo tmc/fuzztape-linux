@@ -24,6 +24,13 @@ go mod edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.
 go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
 ```
 
+When upgrading, match the fork revision in the new release’s `go.mod`.
+
+The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
+Linux kernel into the test binary. This walkthrough runs the test locally.
+Review the fork’s license notes before distributing a compiled test
+from `go test -c` or another binary that includes the kernel.
+
 ## Compare stdout and exit status
 
 Save this as `pair_test.go`.
@@ -61,7 +68,7 @@ func TestPair(t *testing.T) {
 Run just this test.
 
 ```sh
-go test -count=1 -v -run '^TestPair
+go test -count=1 -v -run '^TestPair$'
 ```
 
 Look for these lines. The elapsed time varies.
@@ -87,6 +94,6 @@ cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```
 
-Both log tests should pass. One requires the bug to reproduce.
-The other checks the repaired store. See [experimental packages](exp.md)
+All three tests should pass. The log tests reproduce the bug and check
+the repaired store. The third checks errors reported to the guest. See [experimental packages](exp.md)
 for tests that add partitions, disk faults or fixture pooling.

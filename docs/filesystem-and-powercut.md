@@ -7,7 +7,8 @@ description: "Inject EIO/ENOSPC errors, tear or corrupt writes, simulate POSIX f
 
 ## Fault injection (`FS.Fail`)
 
-Arm errors on specific operations (`OpWrite`, `OpRename`, `OpRemove`, `OpMkdir`) matching a path prefix:
+Choose operations with `OpWrite`, `OpRename`, `OpRemove`, `OpMkdir` or
+`OpSync`. Use `OpAll` to match all five under a path prefix.
 
 ```go
 fs := linuxtest.NewFS()
@@ -17,6 +18,13 @@ fs.Fail(linuxtest.OpWrite|linuxtest.OpRename, "wal/", syscall.ENOSPC)
 The guest receives the exact errno (`EIO`, `ENOSPC`, etc.) from its own `write(2)`, `rename(2)`, `unlink(2)`, or `mkdir(2)` syscall. `TestFSGuestErrors` verifies all five paths (`create_EIO`, `append_ENOSPC`, `rename_EIO`, `remove_EIO`, `mkdir_ENOSPC`).
 
 ## Torn writes and corruption (`Tear`, `Corrupt`)
+
+Check the return value before counting a fault. Both methods require
+a strict append. The new contents must start with all the old bytes
+and be longer. An in-place overwrite or truncation leaves the file
+unchanged by fault injection. In that case `Tear` returns `(0, false)`
+and `Corrupt` returns `false`. Use `PowerCut` below to test whether an
+unsynced overwrite survives a crash.
 
 - `fs.Tear(name, n)` truncates the latest write to `name` to a nonempty, strict prefix of the appended bytes chosen by `n`, simulating a crash mid-append. Returns `(size, true)` if the file was shortened. An append shorter than two bytes cannot be torn.
 - `fs.Corrupt(name, n, mask)` uses `n` to select one byte appended by the latest write and XORs it with `mask` (zero selects `0x55`), simulating silent bit corruption before a checksum check.

@@ -47,7 +47,7 @@ func (f *FS) Chmod(name string, mode fs.FileMode) error
 func (f *FS) Chtimes(name string, atime, mtime time.Time) error
 ```
 
-Operation flags for `FS.Fail`: `OpWrite`, `OpRename`, `OpRemove`, `OpMkdir`.
+Operation flags for `FS.Fail`: `OpWrite`, `OpRename`, `OpRemove`, `OpMkdir`, `OpSync`. Use `OpAll` for all five.
 
 ## `Dialer` & `Conn`
 

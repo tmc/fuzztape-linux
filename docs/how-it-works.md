@@ -40,7 +40,7 @@ Choose the boundary the program uses.
 
 | Boundary | Type | What it controls |
 | :--- | :--- | :--- |
-| Mounted filesystem | `linuxtest.FS` | `Fail` (`EIO`, `ENOSPC` on write/rename/remove/mkdir), `Tear`, `Corrupt`, `PowerCut` (POSIX file + dir `fsync` model) |
+| Mounted filesystem | `linuxtest.FS` | `Fail` (`EIO`, `ENOSPC` on write/rename/remove/mkdir/sync), `Tear`, `Corrupt`, `PowerCut` (POSIX file + dir `fsync` model) |
 | Host–guest TCP | `linuxtest.Dialer` / `Conn` | All `fuzztape/faults.Conn` faults plus `CloseWrite` passthrough and `Stall` (slow peer without TCP reset) |
 | Guest–guest TCP | `linuxtest.NetQueue` | Intercepts guest-to-guest dials on a `linux.Network` so the test can drop or reorder messages |
 | Reproducer export | `ExportTxtar` / `ReplayTxtar` | Saves failing filesystem state + shell commands into a self-contained `txtar` archive |
