@@ -1,0 +1,43 @@
+{
+  "name": "fuzztape-linux",
+  "favicon": "/docs/assets/brand/linux-beak.svg",
+  "colors": {
+    "primary": "#1845EB",
+    "light": "#8AA7FF",
+    "dark": "#13161B"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Overview",
+        "pages": [
+          "README",
+          "docs/how-it-works",
+          "docs/quickstart"
+        ]
+      },
+      {
+        "group": "Faults & Patterns",
+        "pages": [
+          "docs/filesystem-and-powercut",
+          "docs/network-and-cluster",
+          "docs/differential-and-pipe"
+        ]
+      },
+      {
+        "group": "Worked Stories",
+        "pages": [
+          "docs/examples/wal-recovery",
+          "docs/examples/polyglot-microservices"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "docs/exp",
+          "docs/api-reference"
+        ]
+      }
+    ]
+  }
+}
