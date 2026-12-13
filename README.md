@@ -53,6 +53,22 @@ README, "License". This module's own code is MIT.
   microseconds instead of the milliseconds of a restore or an `Exec`,
   which makes it a reference implementation for a differential test.
 
+## Experimental packages
+
+The packages under `exp/` use the same module and dependencies. Their
+APIs may change between releases. Each link opens runnable examples.
+
+| Package | Use |
+| --- | --- |
+| [guestfs](exp/guestfs/example_test.go) | Install files and check contents, permissions and absent paths before a command. |
+| [guestpair](exp/guestpair/example_test.go) | Apply one guestfs plan to two independent restores and time each phase. |
+| [failnth](exp/failnth/example_test.go) | Fail successive operations, one per run, and report which runs failed. |
+| [cluster](exp/cluster/example_test.go) | Isolate and reconnect guests, then drop or reorder queued messages. |
+| [crashdisk](exp/crashdisk/example_test.go) | Interrupt block writes and reboot with a partially durable disk image. |
+| [fixturepool](exp/fixturepool/example_test.go) | Bound concurrent fixture uses and reset machines between calls. |
+
+Run `go test ./exp/...` to exercise all six packages with the built-in guest.
+
 ## Limits
 
 - The guest's processor is emulated arm64: guest code runs about 40–200
