@@ -164,3 +164,40 @@ func TestPipeEmptyArgs(t *testing.T) {
 		t.Fatal("Call with empty args succeeded, want error")
 	}
 }
+
+func TestPipeExitBetweenCalls(t *testing.T) {
+	p := newTestPipe(t, "sh", "-c", "read x; echo $x")
+	mustCall(t, p, "a", "a")
+	<-p.proc.done
+	mustCall(t, p, "b", "b")
+	if p.Starts() != 2 {
+		t.Fatal("expected two starts")
+	}
+}
+
+func TestPipeInterrupt(t *testing.T) {
+	p := newTestPipe(t, "sh", "-c", "read x; echo ok; read y; echo waiting >&2; exec sleep 100")
+	mustCall(t, p, "a", "ok")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	active := make(chan error, 1)
+	stderr := &p.proc.stderr
+	go func() { _, err := p.Call(ctx, []byte("b")); active <- err }()
+	// Wait for the guest to consume the request before interrupting it.
+	for stderr.String() == "" {
+		if ctx.Err() != nil {
+			t.Fatal("call never started")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	waiting, stop := context.WithCancel(ctx)
+	stop()
+	if _, err := p.Call(waiting, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("waiting call: %v", err)
+	}
+	p.Kill()
+	if err := <-active; err == nil || ctx.Err() != nil {
+		t.Fatalf("Kill did not interrupt call: %v", err)
+	}
+	mustCall(t, p, "c", "ok")
+}

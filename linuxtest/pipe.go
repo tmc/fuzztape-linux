@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -30,6 +31,7 @@ type Pipe struct {
 	vm   *linux.Machine
 	args []string
 
+	busy   chan struct{} // serializes calls without blocking Kill
 	mu     sync.Mutex
 	proc   *pipeProc
 	starts int
@@ -38,7 +40,7 @@ type Pipe struct {
 // NewPipe returns a Pipe that runs args in vm. It does not start the
 // program.
 func NewPipe(vm *linux.Machine, args ...string) *Pipe {
-	return &Pipe{vm: vm, args: args}
+	return &Pipe{vm: vm, args: slices.Clone(args), busy: make(chan struct{}, 1)}
 }
 
 // Pipe returns a Pipe that runs args in a machine restored from f for
@@ -53,7 +55,8 @@ func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe {
 // Call writes req and a newline to the program and returns the next
 // line it writes, without the newline. req must not contain a newline.
 //
-// If the program exits before it answers, or ctx ends first, Call
+// If ctx ends while waiting for a turn, Call leaves the program alone.
+// If the program exits before it answers, or ctx ends during a request, Call
 // returns an error, with what the program wrote to its standard error;
 // the program is killed if it still runs, and the next Call starts it
 // again. An answer the program writes before it is asked is an error
@@ -65,24 +68,50 @@ func (p *Pipe) Call(ctx context.Context, req []byte) ([]byte, error) {
 	if bytes.IndexByte(req, '\n') >= 0 {
 		return nil, errors.New("linuxtest: pipe request contains a newline")
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.proc == nil {
-		proc, err := startPipe(ctx, p.vm, p.args)
-		if err != nil {
-			return nil, err
-		}
-		p.proc = proc
-		p.starts++
+	select {
+	case p.busy <- struct{}{}:
+		defer func() { <-p.busy }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	proc := p.proc
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	proc, err := p.process(ctx)
+	if err != nil {
+		return nil, err
+	}
 	line, err := proc.call(ctx, append(req[:len(req):len(req)], '\n'))
 	if err != nil {
-		proc.kill()
-		p.proc = nil
+		p.Kill()
 		return nil, fmt.Errorf("linuxtest: %s: %w", strings.Join(p.args, " "), err)
 	}
 	return line, nil
+}
+
+// process replaces an exited program only before sending a request.
+// Retrying after a write could apply the same request twice.
+func (p *Pipe) process(ctx context.Context) (*pipeProc, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if proc := p.proc; proc != nil {
+		select {
+		case <-proc.done:
+			p.proc = nil
+			if line, ok := proc.out.next(); ok {
+				return nil, fmt.Errorf("linuxtest: unrequested output %q", line)
+			}
+		default:
+			return proc, nil
+		}
+	}
+	proc, err := startPipe(ctx, p.vm, p.args)
+	if err != nil {
+		return nil, err
+	}
+	p.proc = proc
+	p.starts++
+	return proc, nil
 }
 
 // Starts reports how many times the program has been started.
@@ -114,7 +143,7 @@ type pipeProc struct {
 }
 
 func startPipe(ctx context.Context, vm *linux.Machine, args []string) (*pipeProc, error) {
-	if len(args) == 0 {
+	if len(args) == 0 || args[0] == "" {
 		return nil, errors.New("linuxtest: empty pipe command")
 	}
 	p := &pipeProc{done: make(chan struct{})}
