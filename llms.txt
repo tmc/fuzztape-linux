@@ -1,0 +1,29 @@
+# fuzztape-linux
+
+> Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
+
+## Overview
+
+- [Test Linux programs from Go](index.html): Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
+- [Compare two guest commands](docs/quickstart.html): Install v0.1.0 and check that echo and printf produce the same output from separate restores.
+- [How fuzztape-linux works](docs/how-it-works.html): In-process Linux execution, copy-on-write snapshot restores, deterministic guest scheduling, and where faults attach.
+
+## Test patterns
+
+- [Filesystem & power cuts](docs/filesystem-and-powercut.html): Inject EIO/ENOSPC errors, tear or corrupt writes, simulate POSIX fsync power cuts, and export txtar reproducers.
+- [Network & clusters](docs/network-and-cluster.html): Intercept host-guest and guest-guest TCP connections with Dialer, Conn.Stall, NetQueue, and exp/cluster.
+- [Differential testing & Pipe](docs/differential-and-pipe.html): Compare two commands on identical snapshots with RunPair, or query a persistent line-oriented guest with Pipe.
+
+## Examples
+
+- [WAL crash recovery](docs/examples/wal-recovery.html): Catch a torn trailing WAL record in 3 operations with FS.Tear, then verify the fix with a passing control.
+- [Polyglot microservices (recorded local demo)](docs/examples/polyglot-microservices.html): Recorded local demonstration of unified fuzztape coverage across 3 Go Linux guest services, 1 C Linux guest service, and headless Brave.
+
+## Reference
+
+- [Experimental packages](docs/exp.html): Six experimental packages under exp/ for guest file plans, differential pairs, deterministic failure sweeps, partitions, crash disks, and fixture pooling.
+- [API reference](docs/api-reference.html): Exported types and functions in github.com/tmc/fuzztape-linux/linuxtest.
+
+## Other
+
+- [Writing a Linux guide](docs/style.html): Check a documented guest scenario and preview the site before sharing it.

@@ -1,0 +1,691 @@
+--- index.html
+
+---
+title: Test Linux programs from Go
+description: Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
+---
+
+![fuzztape-linux](docs/assets/brand/linux-beak.svg)
+
+What happens if a program reads half a record after a restart?
+With `linuxtest`, a Go test runs the program in a Linux machine inside
+the test process. Supply a Linux arm64 binary or an OCI image. The built-in
+guest is enough for the first test.
+
+**[Compare two commands](docs/quickstart.md)** · [How snapshots work](docs/how-it-works.md) · [Source](https://github.com/tmc/fuzztape-linux)
+
+## Can a missing newline change a value?
+
+A shell program appends a line to a log. Cut the write short and
+restart the guest with the same files. The faulty program reads a value
+from the unfinished line. The repaired program discards it.
+
+```text
+put → powercut → get
+get a = "0", want ""
+```
+
+The [recovery test](docs/examples/wal-recovery.md) reduced the failure
+to those three operations and reproduced it ten times. See how the
+test distinguishes a lost write from a partially applied one.
+
+## Choose a test boundary
+
+- [Filesystem](docs/filesystem-and-powercut.md) for failed writes, damaged records and lost directory updates.
+- [Network](docs/network-and-cluster.md) for slow peers and reordered messages.
+- [Commands and pipes](docs/differential-and-pipe.md) to compare programs or query a long-running reference.
+- [Microshop](docs/examples/polyglot-microservices.md) for a recorded checkout across a browser and four guest services.
+
+## Before you start
+
+Version v0.1.0 requires Go 1.26 or later on macOS or Linux. You can run
+the built-in guest without root, Docker or KVM. See the
+[installation instructions](docs/quickstart.md) for the required module replacement.
+
+This module's code is MIT licensed. The [go-linux fork](https://github.com/tmc/go-linux)
+links a GPL-2.0-only Linux kernel into the test binary. Review its license
+notes before distributing compiled tests.
+
+[API reference](docs/api-reference.md) · [Experimental packages](docs/exp.md) · [Fuzztape](https://github.com/tmc/fuzztape) · [Writing guide](docs/style.md)
+
+
+--- docs/quickstart.html
+
+---
+title: Compare two guest commands
+description: Install v0.1.0 and check that echo and printf produce the same output from separate restores.
+---
+
+## Create a scratch module
+
+- **Go 1.26 or later**
+- **macOS or Linux** (no root, no Docker, no KVM required)
+
+```sh
+demo=$(mktemp -d)
+cd "$demo"
+export GOWORK=off
+go mod init example.org/pair
+```
+
+## Add the module and `go-linux` fork
+
+Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`.
+
+```sh
+go mod edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
+```
+
+When upgrading, match the fork revision in the new release’s `go.mod`.
+
+The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
+Linux kernel into the test binary. This walkthrough runs the test locally.
+Review the fork’s license notes before distributing a compiled test
+from `go test -c` or another binary that includes the kernel.
+
+## Compare stdout and exit status
+
+Save this as `pair_test.go`.
+
+```go
+package pair_test
+
+import (
+	"testing"
+
+	linux "github.com/goccy/go-linux"
+	"github.com/tmc/fuzztape-linux/linuxtest"
+)
+
+func TestPair(t *testing.T) {
+	f, err := linuxtest.NewFixture(t.Context(), linux.Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	got, err := f.RunPair(t.Context(), linux.Config{},
+		[]string{"echo", "hello"},
+		[]string{"printf", "hello\n"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != got[1] || got[0].ExitCode != 0 || got[0].Stdout != "hello\n" {
+		t.Fatalf("unexpected results: %+v", got)
+	}
+}
+```
+
+Run just this test.
+
+```sh
+go test -count=1 -v -run '^TestPair$'
+```
+
+Look for these lines. The elapsed time varies.
+
+```text
+=== RUN   TestPair
+--- PASS: TestPair (0.05s)
+```
+
+Both programs wrote `hello` followed by a newline and exited successfully.
+Try removing `\n` from the format string. The test should fail even
+though both commands exit successfully. Restore it and rerun the test.
+
+## Try a failing implementation
+
+The [log recovery walkthrough](examples/wal-recovery.md) checks a deliberate
+fault and its repair. Its commands run from the repository root, outside
+the scratch module. Use a fresh shell or run `unset GOWORK` first.
+
+```sh
+git clone --branch v0.1.0 https://github.com/tmc/fuzztape-linux.git
+cd fuzztape-linux
+go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
+```
+
+All three tests should pass. The log tests reproduce the bug and check
+the repaired store. The third checks errors reported to the guest. See [experimental packages](exp.md)
+for tests that add partitions, disk faults or fixture pooling.
+
+
+--- docs/how-it-works.html
+
+---
+title: "How fuzztape-linux works"
+description: "In-process Linux execution, copy-on-write snapshot restores, deterministic guest scheduling, and where faults attach."
+---
+
+A fixture saves a running Linux guest so every case can start from the same point.
+
+## Boot once, restore per case
+
+A test separates setup from the steps it wants to vary.
+
+1. `NewFixture(ctx, config, setup)` boots the built-in guest (or your OCI image), runs `setup` (install binaries, seed files, start a daemon), and takes a `linux.Snapshot`.
+2. Each `fuzztape` case calls `fix.Init(t, config)` inside `Machine.Init`.
+3. `Fixture.Init` restores a copy-on-write clone of the snapshot and registers `t.Cleanup` to close it when the case ends.
+
+Guest writes disappear on restore. Resources supplied by the host can
+outlive a machine. Reuse a mounted `linuxtest.FS` to test recovery, or
+allocate a fresh one for each independent case.
+
+## Deterministic guests
+
+Use deterministic mode to control the guest clock, randomness and
+scheduling. In a machine's initialization function, draw a seed from
+the tape to vary the guest between cases. External services and host
+callbacks can still change the result. Check the observed failure on replay.
+
+```go
+cfg := linux.Config{
+	System: linux.SystemConfig{
+		Deterministic: true,
+		Seed:          int64(t.Uint64()),
+	},
+}
+vm := fix.Init(t, cfg)
+```
+
+## Fault boundaries
+
+Choose the boundary the program uses.
+
+| Boundary | Type | What it controls |
+| :--- | :--- | :--- |
+| Mounted filesystem | `linuxtest.FS` | `Fail` (`EIO`, `ENOSPC` on write/rename/remove/mkdir/sync), `Tear`, `Corrupt`, `PowerCut` (POSIX file + dir `fsync` model) |
+| Host–guest TCP | `linuxtest.Dialer` / `Conn` | All `fuzztape/faults.Conn` faults plus `CloseWrite` passthrough and `Stall` (slow peer without TCP reset) |
+| Guest–guest TCP | `linuxtest.NetQueue` | Intercepts guest-to-guest dials on a `linux.Network` so the test can drop or reorder messages |
+| Reproducer export | `ExportTxtar` / `ReplayTxtar` | Saves failing filesystem state + shell commands into a self-contained `txtar` archive |
+
+## What survives a snapshot?
+
+Install files during setup. A server must detach before the snapshot.
+Processes attached through `Exec` or `linux.Cmd`, active connections
+and open files on external mounts do not survive. Start a fresh
+[pipe](differential-and-pipe.md) after restoring the guest.
+
+For a concrete example, [restart a store with a torn log](examples/wal-recovery.md).
+
+
+--- docs/filesystem-and-powercut.html
+
+---
+title: "Filesystem & power cuts"
+description: "Inject EIO/ENOSPC errors, tear or corrupt writes, simulate POSIX fsync power cuts, and export txtar reproducers."
+---
+
+`linuxtest.FS` is a writable in-memory filesystem mounted into a guest via `linux.Mount{Path: "/data", FS: fs}`. Because `FS` lives in host memory, it survives when a guest `linux.Machine` is closed, so a test can cut power, damage the filesystem, and mount the same `FS` onto a freshly restored machine to check recovery.
+
+## Fault injection (`FS.Fail`)
+
+Choose operations with `OpWrite`, `OpRename`, `OpRemove`, `OpMkdir` or
+`OpSync`. Use `OpAll` to match all five under a path prefix.
+
+```go
+fs := linuxtest.NewFS()
+fs.Fail(linuxtest.OpWrite|linuxtest.OpRename, "wal/", syscall.ENOSPC)
+```
+
+The guest receives the exact errno (`EIO`, `ENOSPC`, etc.) from its own `write(2)`, `rename(2)`, `unlink(2)`, or `mkdir(2)` syscall. `TestFSGuestErrors` verifies all five paths (`create_EIO`, `append_ENOSPC`, `rename_EIO`, `remove_EIO`, `mkdir_ENOSPC`).
+
+## Torn writes and corruption (`Tear`, `Corrupt`)
+
+Check the return value before counting a fault. Both methods require
+a strict append. The new contents must start with all the old bytes
+and be longer. An in-place overwrite or truncation leaves the file
+unchanged by fault injection. In that case `Tear` returns `(0, false)`
+and `Corrupt` returns `false`. Use `PowerCut` below to test whether an
+unsynced overwrite survives a crash.
+
+- `fs.Tear(name, n)` truncates the latest write to `name` to a nonempty, strict prefix of the appended bytes chosen by `n`, simulating a crash mid-append. Returns `(size, true)` if the file was shortened. An append shorter than two bytes cannot be torn.
+- `fs.Corrupt(name, n, mask)` uses `n` to select one byte appended by the latest write and XORs it with `mask` (zero selects `0x55`), simulating silent bit corruption before a checksum check.
+
+```go
+s.vm.Close()
+if _, torn := s.fs.Tear("log", n); torn {
+	s.model[s.last] = s.prev
+}
+s.vm = s.fix.Init(t, linux.Config{Mounts: []linux.Mount{{Path: "/data", FS: s.fs}}})
+```
+
+## POSIX durability and `PowerCut`
+
+`go-linux` translates each guest `write(2)` into `WriteFile` and each `fsync(2)` into `Sync`. `FS` tracks durable state separately from unsynced state:
+
+- `fsync` on a **file** makes its contents durable.
+- `fsync` on a **directory** makes creates, removes, and renames in that directory durable.
+- `fs.PowerCut(n, keep)` models a cut after the first `n` changes in `fs.Events()`, discarding unsynced data and directory entries (optionally retaining a prefix chosen by `keep(name, unsynced)`).
+
+If your guest writes a new WAL file and calls `fsync` on the file but forgets to `fsync` the parent directory, `PowerCut` drops the newly created file in this model. This is one possible crash outcome.
+
+## Save a reproducer
+
+The following fragment saves files and commands. Supply a fixture with
+the same `wal` program installed when replaying the archive. Include
+`TxtarSpec.Records` if the operation trace should accompany the files.
+
+```go
+archive, err := linuxtest.ExportTxtar(linuxtest.TxtarSpec{
+	Comment:  "torn WAL tail after power cut",
+	FS:       s.fs,
+	Mount:    "/data",
+	Commands: []string{"wal recover", "wal get a"},
+	Expected: "",
+})
+```
+
+
+--- docs/network-and-cluster.html
+
+---
+title: "Network & clusters"
+description: "Intercept host-guest and guest-guest TCP connections with Dialer, Conn.Stall, NetQueue, and exp/cluster."
+---
+
+To test a slow peer, stall a stream. To choose which message reaches
+another guest first, queue complete messages.
+
+## Host–guest and stream faults (`Dialer` & `Conn`)
+
+Attach a `Dialer` to a guest's `linux.NetworkConfig.Connect` (for guest-to-host connections) or to a `linux.Network` via `network.SetIntercept(d.Intercept)` (for guest-to-guest connections):
+
+```go
+var d linuxtest.Dialer
+d.Arm(func(c *linuxtest.Conn) {
+	c.Stall() // hold traffic without returning an error
+})
+```
+
+Each `linuxtest.Conn` embeds `fuzztape/faults.Conn` (short reads/writes, delayed errors, drops) and adds two behaviors required by `go-linux`'s TCP stack:
+
+1. **`CloseWrite` passthrough:** forwards a guest's `shutdown(SHUT_WR)` as EOF to the host peer so half-closed request/response protocols do not hang.
+2. **`Stall` / `Resume`:** `go-linux` converts any read error other than `io.EOF` into a TCP `RST`, so `faults.Conn.TimeoutRead` appears as a connection reset to the guest. Use `c.Stall()` to simulate a genuinely slow or blackholed peer, and `c.Resume()` to unstick it.
+
+## Deterministic message reordering (`NetQueue`)
+
+`NetQueue` intercepts guest-to-guest TCP dials on a `linux.Network` and buffers each connection's payload as a `QueuedMessage` instead of forwarding it immediately:
+
+```go
+var net linux.Network
+q := linuxtest.NewNetQueue(&net)
+```
+
+- When a guest connects, writes a message, and closes its write half, `NetQueue` buffers the bytes and returns `io.EOF` to the sender so it does not block.
+- Your `fuzztape.Machine` then draws from the tape to call:
+  - `q.Deliver(ctx, idx)` opens the real destination connection, delivers message `idx`, and returns the reply.
+  - `q.Drop(idx)` discards message `idx`.
+  - `q.Messages()` / `q.Len()` inspects the pending queue.
+- Set `q.Match = func(d linux.NetworkDial) bool { ... }` to queue only selected routes while letting control/health traffic pass straight through.
+
+## Multi-guest partitions (`exp/cluster`)
+
+For multi-node tests where you want node-level isolation (`Isolate` / `Reconnect`) layered on top of `NetQueue`, see [`exp/cluster`](exp.md#cluster).
+
+
+--- docs/differential-and-pipe.html
+
+---
+title: "Differential testing & Pipe"
+description: "Compare two commands on identical snapshots with RunPair, or query a persistent line-oriented guest with Pipe."
+---
+
+When testing a reimplementation, parser, or CLI against a reference Linux binary, `linuxtest` offers two execution modes depending on whether each check mutates state or is a pure line-oriented filter.
+
+## `Fixture.RunPair`: full-command differential tests
+
+`Fixture.RunPair(ctx, config, left, right)` restores two independent copies of the same snapshot, runs `left` in the first and `right` in the second, and returns `[2]linux.Result` containing stdout, stderr, exit code, and signal for both:
+
+```go
+got, err := fix.RunPair(ctx, linux.Config{},
+	[]string{"echo", "hello"},
+	[]string{"printf", "hello\n"},
+)
+```
+
+The first guest closes before the second starts. External resources in
+`config`, including writable mounts, are shared. To isolate those writes,
+supply separate mounts in two calls to `Restore`.
+
+Use `RunPair` when any of these conditions hold.
+
+- Output spans multiple lines or exit codes/stderr matter.
+- Either command modifies guest files (each side gets an isolated CoW restore).
+- You want to compare two versions of a CLI or tool against the same seeded fixture state.
+
+## `Pipe`: persistent line-oriented reference oracles
+
+For a program that reads one request per line and flushes one answer,
+reuse a process. This fragment assumes that setup installed `jq`.
+
+```go
+p := fix.Pipe(t, linux.Config{}, "jq", "-c", "--unbuffered", ".")
+reply, err := p.Call(ctx, []byte(`{"b":1,"a":2}`))
+```
+
+- **Automatic restart:** `Pipe` starts the program on its first `Call`, and restarts it automatically if the process exits or a `Call` is abandoned. `p.Starts()` reports how many times it started.
+- Start the pipe after restoring the snapshot. Keep independent cases separate.
+
+## Choosing between them
+
+| Need | Use |
+| :--- | :--- |
+| Compare two CLIs with multiline output or filesystem side effects | `Fixture.RunPair` |
+| High-throughput line-by-line differential oracle (e.g., `jq`, parser) | `Pipe` |
+| Custom file setup + per-phase timing across two restores | [`exp/guestpair`](exp.md#guestpair) |
+
+
+--- docs/examples/wal-recovery.html
+
+---
+title: "WAL crash recovery"
+description: "Catch a torn trailing WAL record in 3 operations with FS.Tear, then verify the fix with a passing control."
+---
+
+This story comes directly from [linuxtest/wal_test.go](https://github.com/tmc/fuzztape-linux/blob/main/linuxtest/wal_test.go). It tests a minimal shell key-value store running inside the built-in Linux guest against a mounted `linuxtest.FS`.
+
+## System under test
+
+The guest script `/usr/bin/wal` appends `key=val` lines to `/data/log` and reads the latest value for a key:
+
+```sh
+#!/bin/sh
+L=/data/log
+case $1 in
+put) echo "$2=$3" >> $L ;;
+get) grep "^$2=" $L 2>/dev/null | tail -n1 | cut -d= -f2- ;;
+recover) RECOVER ;;
+esac
+```
+
+The test installs one of two recovery implementations.
+
+- **Buggy (`buggy = true`):** `:` (no-op that leaves a torn trailing line in `/data/log`).
+- **Fixed (`buggy = false`):** drops the last line if the file does not end with a newline:
+  ```sh
+  if [ -s $L ] && [ -n "$(tail -c1 $L)" ]; then sed '$d' $L > $L.tmp && mv $L.tmp $L; fi
+  ```
+
+## State machine (`put`, `get`, `powercut`)
+
+Each `fuzztape.Machine` case boots from a cached `Fixture` snapshot with a fresh `linuxtest.FS` mounted at `/data`:
+
+- **`put(key, val)`** runs `wal put <key> <val>` in the guest and updates the reference `model[key]`.
+- **`get(key)`** runs `wal get <key>` and asserts it equals `model[key]`.
+- **`powercut(n)`** closes the guest machine (`s.vm.Close()`), calls `s.fs.Tear("log", n)` to truncate the latest write, rolls `model[last]` back to `prev` if torn, and boots a fresh machine on the same `FS` (`wal recover`).
+
+## Failing run (buggy recovery)
+
+Run the canary from the [repository checkout](../quickstart.md#try-a-failing-implementation).
+
+```sh
+go test -v ./linuxtest -run '^TestWALFindsTornRecord$'
+```
+
+Excerpt from a macOS run. Timings and generated cases can vary.
+
+```text
+=== RUN   TestWALFindsTornRecord
+    … shrunk to 3 ops [{put  applied } {powercut  applied } {get  failed }], replayed 10/10: …
+    … get a = "0", want ""
+--- PASS: TestWALFindsTornRecord (2.19s)
+```
+
+`fuzztape` finds a torn-write failure, shrinks it to a three-operation sequence (`put` → `powercut` → `get`), and reproduces the failure ten times. The test passes because the faulty store returned a partial value.
+
+## Passing control (fixed recovery)
+
+Run the fixed implementation:
+
+```sh
+go test -v ./linuxtest -run '^TestWAL$'
+```
+
+Excerpt from the same run.
+
+```text
+=== RUN   TestWAL
+    … health: 30 cases: 30 valid, 0 rejected (0 with no op enabled), 0 overrun; ops: 463 selected, 0 rejected
+--- PASS: TestWAL (1.24s)
+```
+
+All 30 cases (463 operations, including repeated `powercut` tears and recoveries) pass with zero rejections.
+
+
+--- docs/examples/polyglot-microservices.html
+
+---
+title: "Polyglot microservices (recorded local demo)"
+description: "Recorded local demonstration of unified fuzztape coverage across 3 Go Linux guest services, 1 C Linux guest service, and headless Brave."
+---
+
+A customer retries checkout. Inventory reserves two units, but the order
+contains only one. Which service applied the retry twice?
+
+This is a recorded local demo on macOS arm64. The `microshop` module
+is unpublished. For a runnable example, try [log recovery](wal-recovery.md).
+
+## Architecture
+
+One `linuxtest.Fixture` VM runs **4 independent Linux `arm64` processes** sharing a `linuxtest.FS` at `/data` over loopback TCP, driven from the host by **headless Brave** over CDP:
+
+1. **`gateway :8080` (Go, `linux/arm64`):** HTTP orchestrator + web frontend (`/`, `/app.js`), built with `go build -cover -covermode=atomic`.
+2. **`inventory :8081` (Go, `linux/arm64`):** Stock reservation service persisting `/data/inventory.wal` with file + parent-dir `fsync`.
+3. **`orders :8082` (Go, `linux/arm64`):** Order commit service persisting `/data/orders.wal` and calling `pricing-c`.
+4. **`pricing-c :8083` (C, `aarch64-linux-musl`):** Compiled with `zig cc -fsanitize-coverage=trace-pc-guard` and exposing `/__cov/drain`.
+5. **Headless Brave (V8 / JS):** Drives real clicks on the web UI and exports V8 precise coverage via CDP `Profiler.takePreciseCoverage`.
+
+After each operation, the host harness drains per-op coverage from all 5 layers without restarting the services and reports every hit block to a single `fuzztape.Machine` via `t.Feature("svc:<name>", id)`.
+
+## Recorded local results (Mac, 32s total)
+
+The clean service test ran 25 cases and 125 operations. Four cases
+reached new code. Three tests then checked deliberate faults.
+
+- **Retry.** Inventory reserved two units for an order of one.
+- **Power cut.** Inventory retained one reservation, while the orders
+  service had no matching order.
+- **Pricing.** A sequence of purchases produced a negative total of
+  `-2000`. A separate browser test also reached the C pricing bug.
+
+The browser run completed 12 cases and 44 operations. Three cases added
+coverage. The host reported 81.2% for the gateway, 65.1% for inventory
+and 76.9% for orders. V8 recorded 3 of 9 and the C instrumentation
+recorded 5 of 50. These counters describe different code and cannot
+be added together.
+
+## What the timing covers
+
+The local suite took 32 seconds including guest network tests.
+It used a JIT cache and copy-on-write restores. No baseline was measured
+here. A passing canary means its check detected the planted bug.
+
+
+--- docs/exp.html
+
+---
+title: "Experimental packages"
+description: "Six experimental packages under exp/ for guest file plans, differential pairs, deterministic failure sweeps, partitions, crash disks, and fixture pooling."
+---
+
+The six packages under `exp/` live in the same `github.com/tmc/fuzztape-linux` module and share its dependencies. Their APIs may change between releases. Run all six against the built-in guest with:
+
+```sh
+go test ./exp/...
+```
+
+Each package passed on macOS in the recorded run. Timings vary by host.
+
+| Package | Verified run | Purpose |
+| :--- | ---: | :--- |
+| [`exp/guestfs`](#guestfs) | `0.61s` | Declaratively install files and assert contents, permissions, and absent paths before or after a command |
+| [`exp/guestpair`](#guestpair) | `0.67s` | Apply one `guestfs` plan to two independent restores and time each phase |
+| [`exp/failnth`](#failnth) | `0.58s` | Fail successive filesystem operations, one per run, and report which runs failed |
+| [`exp/cluster`](#cluster) | `0.77s` | Isolate and reconnect guests on a `linux.Network`, then drop or reorder queued messages |
+| [`exp/crashdisk`](#crashdisk) | `0.56s` | Interrupt block writes and reboot with a partially durable disk image |
+| [`exp/fixturepool`](#fixturepool) | `0.77s` | Bound concurrent fixture uses and reset machines between calls |
+
+## `guestfs`
+
+Install fixture files and verify guest filesystem assertions cleanly without writing shell one-liners. See [exp/guestfs/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/guestfs/example_test.go).
+
+## `guestpair`
+
+Apply a single `guestfs` setup plan to two independent restores of a `Fixture`, run a pair of commands, and inspect per-phase timings alongside outputs. See [exp/guestpair/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/guestpair/example_test.go).
+
+## `failnth`
+
+Systematically fail the 1st, 2nd, ..., Nth filesystem operation across repeated runs to find unhandled error paths without relying on random fault timing. See [exp/failnth/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/failnth/example_test.go).
+
+## `cluster`
+
+Layer node-level network partitions (`Isolate`, `Reconnect`) on top of `linuxtest.NetQueue` for multi-guest distributed systems tests. See [exp/cluster/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/cluster/example_test.go).
+
+## `crashdisk`
+
+Simulate interrupted block-device writes and reboot a fresh guest machine against the partially durable disk image. See [exp/crashdisk/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/crashdisk/example_test.go).
+
+## `fixturepool`
+
+Cap concurrent `Fixture` restores in parallel tests and reset machines between calls. See [exp/fixturepool/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/fixturepool/example_test.go).
+
+
+--- docs/api-reference.html
+
+---
+title: "API reference"
+description: "Exported types and functions in github.com/tmc/fuzztape-linux/linuxtest."
+---
+
+Import `github.com/tmc/fuzztape-linux/linuxtest`. Start with `NewFixture` and
+`RunPair` in the [quickstart](quickstart.md). For all declarations, run
+`go doc -all github.com/tmc/fuzztape-linux/linuxtest`.
+
+## `Fixture`
+
+Boots and sets up a Linux machine once, snapshots it, and restores isolated copy-on-write machines per test case. Safe for concurrent use. Call `Close` when done. External mounts can carry state between restores.
+
+```go
+func NewFixture(ctx context.Context, config linux.Config,
+    setup func(context.Context, *linux.Machine) error) (*Fixture, error)
+func (f *Fixture) Init(t TB, config linux.Config) *linux.Machine
+func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error)
+func (f *Fixture) RunPair(ctx context.Context, config linux.Config,
+    left, right []string) ([2]linux.Result, error)
+func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe
+func (f *Fixture) Snapshot() *linux.Snapshot
+func (f *Fixture) Close() error
+```
+
+## `FS`
+
+Writable in-memory filesystem for `linux.Mount` with error injection, torn/corrupted writes, and POSIX file+directory `fsync` power cuts. Survives `vm.Close()` so a test can remount it after a simulated crash.
+
+```go
+func NewFS() *FS
+func (f *FS) Fail(ops Op, prefix string, err error)
+func (f *FS) Tear(name string, n int) (size int, ok bool)
+func (f *FS) Corrupt(name string, n int, mask byte) bool
+func (f *FS) PowerCut(n int, keep func(name string, unsynced int) int) error
+func (f *FS) Events() []Event
+func (f *FS) Sync(name string) error
+func (f *FS) Open(name string) (fs.File, error)
+func (f *FS) ReadFile(name string) ([]byte, error)
+func (f *FS) WriteFile(name string, data []byte, perm fs.FileMode) error
+func (f *FS) ReadDir(name string) ([]fs.DirEntry, error)
+func (f *FS) Stat(name string) (fs.FileInfo, error)
+func (f *FS) Mkdir(name string, perm fs.FileMode) error
+func (f *FS) Remove(name string) error
+func (f *FS) Rename(oldname, newname string) error
+func (f *FS) Chmod(name string, mode fs.FileMode) error
+func (f *FS) Chtimes(name string, atime, mtime time.Time) error
+```
+
+Operation flags for `FS.Fail`: `OpWrite`, `OpRename`, `OpRemove`, `OpMkdir`, `OpSync`. Use `OpAll` for all five.
+
+## `Dialer` & `Conn`
+
+Wraps guest network connections with `fuzztape/faults.Conn` plus `CloseWrite` passthrough and `Stall`/`Resume` (slow peer without TCP reset).
+
+```go
+func (d *Dialer) Arm(f func(*Conn))
+func (d *Dialer) Connect(ctx context.Context, to net.Destination) (stdnet.Conn, error)
+func (d *Dialer) Intercept(ctx context.Context, _ linux.NetworkDial,
+    dial func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
+func (d *Dialer) Conns() []*Conn
+
+func (c *Conn) Stall()
+func (c *Conn) Resume()
+func (c *Conn) CloseWrite() error
+func (c *Conn) Read(b []byte) (int, error)
+func (c *Conn) Write(b []byte) (int, error)
+func (c *Conn) Close() error
+```
+
+## `NetQueue`
+
+Intercepts guest-to-guest TCP dials on a `linux.Network`, buffering each message so tests can deterministically deliver or drop them in any order.
+
+```go
+func NewNetQueue(network *linux.Network) *NetQueue
+func (q *NetQueue) Intercept(ctx context.Context, d linux.NetworkDial,
+    dial func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
+func (q *NetQueue) Deliver(ctx context.Context, idx int) ([]byte, error)
+func (q *NetQueue) Drop(idx int) error
+func (q *NetQueue) Messages() []QueuedMessage
+func (q *NetQueue) Len() int
+func (q *NetQueue) Reset()
+```
+
+## `Pipe`
+
+Keeps a line-oriented program running inside a guest machine and restarts it automatically if it exits.
+
+```go
+func NewPipe(vm *linux.Machine, args ...string) *Pipe
+func (p *Pipe) Call(ctx context.Context, req []byte) ([]byte, error)
+func (p *Pipe) Kill()
+func (p *Pipe) Starts() int
+```
+
+## `txtar` reproducers
+
+```go
+func ExportTxtar(spec TxtarSpec) ([]byte, error)
+func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error
+```
+
+
+--- docs/style.html
+
+---
+title: Writing a Linux guide
+description: Check a documented guest scenario and preview the site before sharing it.
+---
+
+- Start with the observation that would reveal a bug. Explain what persists between restores. SHOULD
+- Give the working directory, required guest programs and expected result. Label excerpts and local measurements. SHOULD
+- Give each page a description and avoid em dashes in prose. Keep code within 112 columns with four-column tabs. MUST
+- Use a single hyphen for Fuzztape flags. MUST
+
+## Preview the site
+
+This site targets md2html. Its navigation uses README pages directly.
+
+From the repository root, use Bash, Node 22 or later, mdvet and md2html
+with navigation and llms support. The build runs `style-gates.sh` and
+checks links with mdvet. Set `CHROME` to the browser executable outside
+the standard Brave installation on macOS.
+
+```sh
+site=$(mktemp -d)
+sh scripts/build-site.sh "$site"
+DOCS_BASE="file://$site" node scripts/check-render.mjs
+```
+
+Open `index.html` in the output directory. Remove that temporary directory
+when finished. Run the [quickstart](quickstart.md) in a fresh module
+before changing the installation instructions.
