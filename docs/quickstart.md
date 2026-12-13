@@ -1,26 +1,32 @@
 ---
-title: "Quickstart"
-description: "Install fuzztape-linux, run your first RunPair smoke test, and exercise all six experimental packages."
+title: Compare two guest commands
+description: Install v0.1.0 and check that echo and printf produce the same output from separate restores.
 ---
 
-## Prerequisites
+## Create a scratch module
 
 - **Go 1.26 or later**
 - **macOS or Linux** (no root, no Docker, no KVM required)
-- A Go module for your tests
 
-## 1. Add the module and `go-linux` fork
+```sh
+demo=$(mktemp -d)
+cd "$demo"
+export GOWORK=off
+go mod init example.org/pair
+```
 
-Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`:
+## Add the module and `go-linux` fork
+
+Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`.
 
 ```sh
 go mod edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
 go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
 ```
 
-## 2. Run the `RunPair` smoke test
+## Compare stdout and exit status
 
-Create `pair_test.go`:
+Save this as `pair_test.go`.
 
 ```go
 package pair_test
@@ -52,31 +58,35 @@ func TestPair(t *testing.T) {
 }
 ```
 
-Run it:
+Run just this test.
 
 ```sh
-go test -v -run TestPair .
+go test -count=1 -v -run '^TestPair
 ```
 
-## 3. Run the repo's built-in tests
-
-If you have `github.com/tmc/fuzztape-linux` checked out locally, run the WAL recovery pair (failing canary + passing control) and all six `exp/` packages:
-
-```sh
-go test -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
-go test ./exp/...
-```
-
-Expected output:
+Look for these lines. The elapsed time varies.
 
 ```text
-ok  	github.com/tmc/fuzztape-linux/linuxtest	4.027s
-ok  	github.com/tmc/fuzztape-linux/exp/cluster	0.774s
-ok  	github.com/tmc/fuzztape-linux/exp/crashdisk	0.563s
-ok  	github.com/tmc/fuzztape-linux/exp/failnth	0.577s
-ok  	github.com/tmc/fuzztape-linux/exp/fixturepool	0.770s
-ok  	github.com/tmc/fuzztape-linux/exp/guestfs	0.608s
-ok  	github.com/tmc/fuzztape-linux/exp/guestpair	0.674s
+=== RUN   TestPair
+--- PASS: TestPair (0.05s)
 ```
 
-Next: read [Filesystem & power cuts](filesystem-and-powercut.md) or jump straight to the [WAL crash recovery](examples/wal-recovery.md) walkthrough.
+Both programs wrote `hello` followed by a newline and exited successfully.
+Try removing `\n` from the format string. The test should fail even
+though both commands exit successfully. Restore it and rerun the test.
+
+## Try a failing implementation
+
+The [log recovery walkthrough](examples/wal-recovery.md) checks a deliberate
+fault and its repair. Its commands run from the repository root, outside
+the scratch module. Use a fresh shell or run `unset GOWORK` first.
+
+```sh
+git clone --branch v0.1.0 https://github.com/tmc/fuzztape-linux.git
+cd fuzztape-linux
+go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
+```
+
+Both log tests should pass. One requires the bug to reproduce.
+The other checks the repaired store. See [experimental packages](exp.md)
+for tests that add partitions, disk faults or fixture pooling.

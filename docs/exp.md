@@ -9,7 +9,7 @@ The six packages under `exp/` live in the same `github.com/tmc/fuzztape-linux` m
 go test ./exp/...
 ```
 
-Verified timings on macOS (`<1s` each):
+Each package passed on macOS in the recorded run. Timings vary by host.
 
 | Package | Verified run | Purpose |
 | :--- | ---: | :--- |

@@ -12,12 +12,12 @@
         "group": "Overview",
         "pages": [
           "README",
-          "docs/how-it-works",
-          "docs/quickstart"
+          "docs/quickstart",
+          "docs/how-it-works"
         ]
       },
       {
-        "group": "Faults & Patterns",
+        "group": "Test patterns",
         "pages": [
           "docs/filesystem-and-powercut",
           "docs/network-and-cluster",
@@ -25,7 +25,7 @@
         ]
       },
       {
-        "group": "Worked Stories",
+        "group": "Examples",
         "pages": [
           "docs/examples/wal-recovery",
           "docs/examples/polyglot-microservices"

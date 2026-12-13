@@ -3,17 +3,21 @@ title: "API reference"
 description: "Exported types and functions in github.com/tmc/fuzztape-linux/linuxtest."
 ---
 
-Import path: `github.com/tmc/fuzztape-linux/linuxtest`
+Import `github.com/tmc/fuzztape-linux/linuxtest`. Start with `NewFixture` and
+`RunPair` in the [quickstart](quickstart.md). For all declarations, run
+`go doc -all github.com/tmc/fuzztape-linux/linuxtest`.
 
 ## `Fixture`
 
-Boots and sets up a Linux machine once, snapshots it, and restores isolated copy-on-write machines per test case. Safe for concurrent use.
+Boots and sets up a Linux machine once, snapshots it, and restores isolated copy-on-write machines per test case. Safe for concurrent use. Call `Close` when done. External mounts can carry state between restores.
 
 ```go
-func NewFixture(ctx context.Context, config linux.Config, setup func(context.Context, *linux.Machine) error) (*Fixture, error)
+func NewFixture(ctx context.Context, config linux.Config,
+    setup func(context.Context, *linux.Machine) error) (*Fixture, error)
 func (f *Fixture) Init(t TB, config linux.Config) *linux.Machine
 func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error)
-func (f *Fixture) RunPair(ctx context.Context, config linux.Config, left, right []string) ([2]linux.Result, error)
+func (f *Fixture) RunPair(ctx context.Context, config linux.Config,
+    left, right []string) ([2]linux.Result, error)
 func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe
 func (f *Fixture) Snapshot() *linux.Snapshot
 func (f *Fixture) Close() error
@@ -52,7 +56,8 @@ Wraps guest network connections with `fuzztape/faults.Conn` plus `CloseWrite` pa
 ```go
 func (d *Dialer) Arm(f func(*Conn))
 func (d *Dialer) Connect(ctx context.Context, to net.Destination) (stdnet.Conn, error)
-func (d *Dialer) Intercept(ctx context.Context, d linux.NetworkDial, next func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
+func (d *Dialer) Intercept(ctx context.Context, _ linux.NetworkDial,
+    dial func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
 func (d *Dialer) Conns() []*Conn
 
 func (c *Conn) Stall()
@@ -69,7 +74,8 @@ Intercepts guest-to-guest TCP dials on a `linux.Network`, buffering each message
 
 ```go
 func NewNetQueue(network *linux.Network) *NetQueue
-func (q *NetQueue) Intercept(ctx context.Context, d linux.NetworkDial, next func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
+func (q *NetQueue) Intercept(ctx context.Context, d linux.NetworkDial,
+    dial func(context.Context) (stdnet.Conn, error)) (stdnet.Conn, error)
 func (q *NetQueue) Deliver(ctx context.Context, idx int) ([]byte, error)
 func (q *NetQueue) Drop(idx int) error
 func (q *NetQueue) Messages() []QueuedMessage

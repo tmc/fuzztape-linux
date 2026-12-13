@@ -3,7 +3,8 @@ title: "Network & clusters"
 description: "Intercept host-guest and guest-guest TCP connections with Dialer, Conn.Stall, NetQueue, and exp/cluster."
 ---
 
-`linuxtest` provides two complementary layers for deterministic network testing across Linux guests: `Dialer`/`Conn` for stream-level faults and `NetQueue` for message-level drop and reordering.
+To test a slow peer, stall a stream. To choose which message reaches
+another guest first, queue complete messages.
 
 ## Host–guest and stream faults (`Dialer` & `Conn`)
 
@@ -32,9 +33,9 @@ q := linuxtest.NewNetQueue(&net)
 
 - When a guest connects, writes a message, and closes its write half, `NetQueue` buffers the bytes and returns `io.EOF` to the sender so it does not block.
 - Your `fuzztape.Machine` then draws from the tape to call:
-  - `q.Deliver(ctx, idx)` — opens the real destination connection, delivers message `idx`, and returns the reply.
-  - `q.Drop(idx)` — discards message `idx`.
-  - `q.Messages()` / `q.Len()` — inspects the pending queue.
+  - `q.Deliver(ctx, idx)` opens the real destination connection, delivers message `idx`, and returns the reply.
+  - `q.Drop(idx)` discards message `idx`.
+  - `q.Messages()` / `q.Len()` inspects the pending queue.
 - Set `q.Match = func(d linux.NetworkDial) bool { ... }` to queue only selected routes while letting control/health traffic pass straight through.
 
 ## Multi-guest partitions (`exp/cluster`)

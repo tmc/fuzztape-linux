@@ -3,7 +3,11 @@ title: "Polyglot microservices (recorded local demo)"
 description: "Recorded local demonstration of unified fuzztape coverage across 3 Go Linux guest services, 1 C Linux guest service, and headless Brave."
 ---
 
-> **Status: Recorded local demo.** The `microshop` scratch module is not yet published as a standalone public repository. The architecture and numbers below come from a verified local run (`darwin/arm64`, `gotest-lock.sh test -p 2 -v -count=1 ./...`, 32s total) and are documented here to show what `linuxtest` supports across multi-process, multi-language stacks.
+A customer retries checkout. Inventory reserves two units, but the order
+contains only one. Which service applied the retry twice?
+
+This is a recorded local demo on macOS arm64. The `microshop` module
+is unpublished. For a runnable example, try [log recovery](wal-recovery.md).
 
 ## Architecture
 
@@ -19,15 +23,23 @@ After each operation, the host harness drains per-op coverage from all 5 layers 
 
 ## Recorded local results (Mac, 32s total)
 
-| Test | Duration | Outcome / Bug Caught | Unified Coverage |
-| :--- | ---: | :--- | :--- |
-| `TestMicroshopCleanMultiServiceCoverage` | `10.76s` | **PASS** — 25 cases / 125 ops (`4/25` kept for new code) | `gateway` 75.0%, `inventory` 73.6%, `orders` 79.0% |
-| `TestMicroshopCanaryRetryLeak` | `1.84s` | **PASS** — caught `inventory.reserved=2 != orders.total_qty=1` | `gateway` 76.2%, `inventory` 58.1%, `orders` 65.0% |
-| `TestMicroshopCanaryCrashSplitBrain` | `1.88s` | **PASS** — caught `inventory.reserved=1 != orders.total_qty=0` after `PowerCut` | `gateway` 68.8%, `inventory` 69.8%, `orders` 67.1% |
-| `TestMicroshopCanaryDeepSaga` | `1.57s` | **PASS** — caught `negative order total: min_total=-2000` | `gateway` 68.8%, `inventory` 56.6%, `orders` 66.4% |
-| `TestMicroshopPolyglotWebE2E` | `8.70s` | **PASS** — 12 cases / 44 ops (`3/12` kept across all 5 layers) | `gateway` 81.2%, `inventory` 65.1%, `orders` 76.9%, Brave V8 33.3% (`3/9`), C sancov 10.0% (`5/50`) |
-| `TestMicroshopWebTriggersCPricingBug` | `3.78s` | **PASS** — caught `Browser -> Go -> C`: `min_total=-2000` | `gateway` 77.5%, `inventory` 56.6%, `orders` 70.6%, Brave V8 50.0% (`3/6`), C sancov 4.0% (`2/50`) |
+The clean service test ran 25 cases and 125 operations. Four cases
+reached new code. Three tests then checked deliberate faults.
 
-## Why `linuxtest` made this fast
+- **Retry.** Inventory reserved two units for an order of one.
+- **Power cut.** Inventory retained one reservation, while the orders
+  service had no matching order.
+- **Pricing.** A sequence of purchases produced a negative total of
+  `-2000`. A separate browser test also reached the C pricing bug.
 
-With `go-linux`'s `JITCache` and copy-on-write snapshot restores (`PrepareCoW`), booting 4 Linux processes once and restoring per case kept the entire 3-package suite (including guest fault-mesh tests for `timeout`, `drop`, `half`, and `rst`) to **32 seconds** on macOS.
+The browser run completed 12 cases and 44 operations. Three cases added
+coverage. The host reported 81.2% for the gateway, 65.1% for inventory
+and 76.9% for orders. V8 recorded 3 of 9 and the C instrumentation
+recorded 5 of 50. These counters describe different code and cannot
+be added together.
+
+## What the timing covers
+
+The local suite took 32 seconds including guest network tests.
+It used a JIT cache and copy-on-write restores. No baseline was measured
+here. A passing canary means its check detected the planted bug.

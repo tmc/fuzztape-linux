@@ -19,8 +19,9 @@ recover) RECOVER ;;
 esac
 ```
 
-We compare two recovery implementations:
-- **Buggy (`buggy = true`):** `:` (no-op — leaves a torn trailing line in `/data/log`).
+The test installs one of two recovery implementations.
+
+- **Buggy (`buggy = true`):** `:` (no-op that leaves a torn trailing line in `/data/log`).
 - **Fixed (`buggy = false`):** drops the last line if the file does not end with a newline:
   ```sh
   if [ -s $L ] && [ -n "$(tail -c1 $L)" ]; then sed '$d' $L > $L.tmp && mv $L.tmp $L; fi
@@ -36,21 +37,22 @@ Each `fuzztape.Machine` case boots from a cached `Fixture` snapshot with a fresh
 
 ## Failing run (buggy recovery)
 
-Run the canary test:
+Run the canary from the [repository checkout](../quickstart.md#try-a-failing-implementation).
 
 ```sh
 go test -v ./linuxtest -run '^TestWALFindsTornRecord$'
 ```
 
-Observed output (Mac, Go 1.26+):
+Excerpt from a macOS run. Timings and generated cases can vary.
 
 ```text
 === RUN   TestWALFindsTornRecord
-    wal_test.go:118: shrunk to 3 ops [{put  applied } {powercut  applied } {get  failed }], replayed 10/10: apply (op 2): get a = "0", want ""
+    … shrunk to 3 ops [{put  applied } {powercut  applied } {get  failed }], replayed 10/10: …
+    … get a = "0", want ""
 --- PASS: TestWALFindsTornRecord (2.19s)
 ```
 
-`fuzztape` finds a torn-write failure, shrinks it to the minimal 3-op sequence (`put` → `powercut` → `get`), and verifies 10/10 deterministic replays.
+`fuzztape` finds a torn-write failure, shrinks it to a three-operation sequence (`put` → `powercut` → `get`), and reproduces the failure ten times. The test passes because the faulty store returned a partial value.
 
 ## Passing control (fixed recovery)
 
@@ -60,11 +62,11 @@ Run the fixed implementation:
 go test -v ./linuxtest -run '^TestWAL$'
 ```
 
-Observed output:
+Excerpt from the same run.
 
 ```text
 === RUN   TestWAL
-    machine.go:500: fuzztape: health: 30 cases: 30 valid, 0 rejected (0 with no op enabled), 0 overrun; ops: 463 selected, 0 rejected
+    … health: 30 cases: 30 valid, 0 rejected (0 with no op enabled), 0 overrun; ops: 463 selected, 0 rejected
 --- PASS: TestWAL (1.24s)
 ```
 

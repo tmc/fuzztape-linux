@@ -115,5 +115,11 @@ html[data-theme="dark"] .ft-print-hero img {
   border-color: rgba(250, 250, 247, 0.16);
 }
 
-/* Retain the README logo on GitHub. The docs header already displays it. */
-.main-content > h1 + p + p:has(> img[src$="/brand/signature-cobalt.svg"]:only-child) { display: none; }
+/* Leave room for the Linux name beside the shared wordmark. */
+main.main-content { padding-top: 1.5rem; }
+main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
+@media (max-width: 700px) {
+  main.main-content table { display: table; table-layout: fixed; width: 100%; }
+  main.main-content :is(th, td) { padding: .5rem .25rem; overflow-wrap: anywhere; white-space: normal; }
+  main.main-content :is(th, td) code { white-space: normal; }
+}
