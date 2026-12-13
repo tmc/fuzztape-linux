@@ -27,6 +27,12 @@ README, "License". This module's own code is MIT.
   numbers by case, draw the seed from the tape:
   `linux.SystemConfig{Deterministic: true, Seed: int64(t.Uint64())}`.
 
+- `Fixture.RunPair` runs two commands on separate restores of the same
+  snapshot. It returns both programs' stdout, stderr, exit codes and
+  signals. Use it for differential tests with multiline output or
+  programs that change guest files. Put fixtures in the guest after
+  boot, before taking the snapshot. Writable host mounts can carry
+  changes from one run to the next.
 - `FS` is an in-memory file system to mount in the machine.
   - Its changes can fail on demand: `Fail(OpWrite|OpRename, "wal/", syscall.ENOSPC)`. The guest sees the errno from its own write, rename, unlink or mkdir.
   - `Tear` and `Corrupt` damage the latest write to a file, as a power cut would. A test then mounts the same `FS` on a freshly restored machine to check recovery.

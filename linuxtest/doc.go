@@ -24,6 +24,10 @@
 //     and guest commands as a self-contained txtar reproducer and replay
 //     it on a fresh machine.
 //
+// [Fixture.RunPair] runs two commands on separate restores and returns
+// their complete results for comparison. Use it for programs with
+// multiline output or programs that modify the guest filesystem.
+//
 // A [Pipe] keeps a program running in a machine to answer requests a
 // line at a time, such as a reference implementation in a differential
 // test: jq -c . answers in tens of microseconds, where a restore takes
