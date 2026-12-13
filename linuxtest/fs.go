@@ -55,6 +55,7 @@ type Event struct {
 type entry struct {
 	data    []byte
 	synced  []byte // data as of the latest Sync of the file
+	minSize int    // shortest length since that Sync, including the synced length
 	mode    fs.FileMode
 	modTime time.Time
 
@@ -278,6 +279,7 @@ func (f *FS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	}
 	f.prev[name] = old.data
 	old.data = slices.Clone(data)
+	old.minSize = min(old.minSize, len(data))
 	old.mode = perm.Perm()
 	return nil
 }
@@ -382,6 +384,7 @@ func (f *FS) Sync(name string) error {
 	}
 	if !e.isDir() {
 		e.synced = e.data
+		e.minSize = len(e.data)
 		return nil
 	}
 	names := map[string]*entry{}
@@ -403,7 +406,9 @@ func (f *FS) Sync(name string) error {
 // nonetheless, as writes in flight at the cut may: given the number of
 // bytes from the first one that differs from the durable contents to
 // the end of the file, it returns how many of them, in order, to keep.
-// A nil keep keeps none.
+// Bytes appended after truncation count as new even if they match the
+// old contents. Keeping any new bytes also keeps the truncation.
+// A nil keep or a zero count leaves the durable contents unchanged.
 //
 // n must be at least the length of Events at the latest PowerCut: a
 // power cut cannot happen before the one before it.
@@ -442,8 +447,9 @@ func (f *FS) PowerCut(n int, keep func(name string, unsynced int) int) error {
 			if !ok {
 				c = &entry{mode: e.mode, modTime: e.modTime}
 				if !e.isDir() {
-					c.data = kept(name, e.synced, e.data, keep)
+					c.data = e.kept(name, keep)
 					c.synced = c.data
+					c.minSize = len(c.data)
 				}
 				survived[e] = c
 			}
@@ -461,20 +467,20 @@ func (f *FS) PowerCut(n int, keep func(name string, unsynced int) int) error {
 	return nil
 }
 
-// kept returns the contents a power cut leaves of a file whose durable
-// contents are synced and latest contents data: synced, overwritten
-// with as much of data's unsynced bytes as keep chooses.
-func kept(name string, synced, data []byte, keep func(string, int) int) []byte {
+// kept returns the contents a power cut leaves of e.
+func (e *entry) kept(name string, keep func(string, int) int) []byte {
+	// A retained write cannot bring back a truncated suffix.
+	synced, data := e.synced[:e.minSize], e.data
 	lo := 0
-	for lo < len(synced) && lo < len(data) && synced[lo] == data[lo] {
+	for lo < len(synced) && synced[lo] == data[lo] {
 		lo++
 	}
-	if lo == len(data) && len(data) == len(synced) || keep == nil {
-		return synced
+	if lo == len(data) && len(data) == len(e.synced) || keep == nil {
+		return e.synced
 	}
 	m := min(max(keep(name, len(data)-lo), 0), len(data)-lo)
 	if m == 0 {
-		return synced
+		return e.synced
 	}
 	out := slices.Clone(data[:lo+m])
 	if len(synced) > lo+m {
@@ -547,6 +553,7 @@ func (f *FS) Tear(name string, n int) (size int, ok bool) {
 	}
 	cut := prev + 1 + rem
 	e.data = e.data[:cut:cut]
+	e.minSize = min(e.minSize, cut)
 	return cut, true
 }
 
