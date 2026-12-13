@@ -20,6 +20,9 @@
 //   - [Dialer] makes the host's end of the machine's network
 //     connections, each a [Conn] with the faults of
 //     [github.com/tmc/fuzztape/faults.Conn].
+//   - [NetQueue] intercepts guest-to-guest connections on a
+//     [linux.Network] so a test can deterministically reorder or drop
+//     messages.
 //   - [ExportTxtar] and [ReplayTxtar] export a failing filesystem state
 //     and guest commands as a self-contained txtar reproducer and replay
 //     it on a fresh machine.

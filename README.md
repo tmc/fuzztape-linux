@@ -43,6 +43,10 @@ README, "License". This module's own code is MIT.
   go-linux's network stack needs:
   - `CloseWrite` passes a guest's half-close through.
   - `Stall` delays traffic without an error. go-linux turns any read error other than EOF into a TCP reset, so a "timeout" fault is a reset to the guest.
+- `NetQueue` buffers one message per guest TCP connection. The sender
+  closes its write side and receives EOF. The test can drop messages or
+  deliver them in any order and inspect the replies. Use it for one-way
+  messages where a sender can continue without the reply.
 - `Pipe` keeps a program running in the machine and sends it requests,
   a line each, reading a line back, restarting the program if it exits.
   A stateless filter such as `jq -c .` then answers in tens of
