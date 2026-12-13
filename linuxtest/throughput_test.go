@@ -3,6 +3,7 @@ package linuxtest
 import (
 	"math/rand/v2"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -24,18 +25,39 @@ func fixedTapes(n, size int) [][]byte {
 }
 
 // throughput runs fixed cases of m end to end, one per iteration, and
-// reports them a second, and the share of them that failed.
-func throughput[S any](b *testing.B, m fuzztape.Machine[S]) {
+// reports cases per second and the share of each exceptional outcome.
+// Check the fixed batch twice before starting the timer.
+func throughput[S any](b *testing.B, m fuzztape.Machine[S], init *time.Duration) {
 	tapes := fixedTapes(64, 512)
-	i, failed := 0, 0
+	before := tapeExceptions(m, tapes)
+	if after := tapeExceptions(m, tapes); !slices.Equal(before, after) {
+		b.Fatalf("unstable tape outcomes: %v then %v", before, after)
+	}
+	if len(before) > 0 {
+		b.Logf("fixed tape exceptions: %v", before)
+	}
+	if init != nil {
+		*init = 0
+	}
+	i, failed, rejected, empty := 0, 0, 0, 0
 	for b.Loop() {
-		if res := m.Exec(tapes[i%len(tapes)]); res.Failure != nil {
+		res := m.Exec(tapes[i%len(tapes)])
+		if res.Failure != nil {
 			failed++
+		} else {
+			switch tapeOutcome(res) {
+			case "empty":
+				empty++
+			case "rejected":
+				rejected++
+			}
 		}
 		i++
 	}
 	b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "cases/s")
 	b.ReportMetric(float64(failed)/float64(b.N), "failed/case")
+	b.ReportMetric(float64(rejected)/float64(b.N), "rejected/case")
+	b.ReportMetric(float64(empty)/float64(b.N), "empty/case")
 }
 
 // execMachine is a case of one restored machine and one program run in
@@ -69,7 +91,7 @@ func execMachine(fix *Fixture, init *time.Duration) fuzztape.Machine[*linux.Mach
 func BenchmarkFuzzThroughput(b *testing.B) {
 	b.Run("exec", func(b *testing.B) {
 		var init time.Duration
-		throughput(b, execMachine(baseFixture(b), &init))
+		throughput(b, execMachine(baseFixture(b), &init), &init)
 		b.ReportMetric(float64(init.Nanoseconds())/float64(b.N), "init-ns/case")
 	})
 	b.Run("jq", func(b *testing.B) {
@@ -77,13 +99,13 @@ func BenchmarkFuzzThroughput(b *testing.B) {
 			b.Skip("set LINUXTEST_JQ=1")
 		}
 		p := jqFixture(b).Pipe(b, linux.Config{}, "/jq", "-c", "--unbuffered", ".")
-		throughput(b, jqMachine(p, false))
+		throughput(b, jqMachine(p, false), nil)
 	})
 	b.Run("sqlite", func(b *testing.B) {
 		if os.Getenv("LINUXTEST_SQLITE") != "1" {
 			b.Skip("set LINUXTEST_SQLITE=1")
 		}
 		fix := sqliteFixture(b)
-		throughput(b, sqliteMachine(fix, sqliteModeNamed(b, "delete"), &sqliteStats{}, nil))
+		throughput(b, sqliteMachine(fix, sqliteModeNamed(b, "delete"), &sqliteStats{}, nil), nil)
 	})
 }

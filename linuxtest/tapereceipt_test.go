@@ -20,22 +20,29 @@ func (f tapeReceipt) String() string {
 	return fmt.Sprintf("%d@%x %s", f.index, f.sum[:8], f.outcome)
 }
 
+// tapeOutcome returns the empty string for a successful case with applied work.
+func tapeOutcome(r fuzztape.Result) string {
+	switch {
+	case r.Failure != nil:
+		return r.Failure.Error()
+	case len(r.Records) == 0:
+		return "empty"
+	case slices.ContainsFunc(r.Records, func(rec fuzztape.Record) bool { return rec.Outcome == fuzztape.Applied }):
+		return ""
+	default:
+		return "rejected"
+	}
+}
+
 // tapeExceptions replays a fixed batch outside the timed loop. Omit a
 // case only if it applied at least one op and reported no failure.
 func tapeExceptions[S any](m fuzztape.Machine[S], tapes [][]byte) []tapeReceipt {
 	var out []tapeReceipt
 	for i, tape := range tapes {
 		r := m.Exec(tape)
-		var outcome string
-		switch {
-		case r.Failure != nil:
-			outcome = r.Failure.Error()
-		case len(r.Records) == 0:
-			outcome = "empty"
-		case slices.ContainsFunc(r.Records, func(rec fuzztape.Record) bool { return rec.Outcome == fuzztape.Applied }):
+		outcome := tapeOutcome(r)
+		if outcome == "" {
 			continue
-		default:
-			outcome = "rejected"
 		}
 		out = append(out, tapeReceipt{i, sha256.Sum256(tape), outcome})
 	}
