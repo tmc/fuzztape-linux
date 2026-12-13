@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -54,6 +55,8 @@ type Event struct {
 // several, durable and not, refer to.
 type entry struct {
 	data    []byte
+	prev    []byte // contents before the latest write
+	wrote   bool   // a write since the last power cut
 	synced  []byte // data as of the latest Sync of the file
 	minSize int    // shortest length since that Sync, including the synced length
 	mode    fs.FileMode
@@ -90,7 +93,6 @@ type FS struct {
 	mu      sync.Mutex
 	entries map[string]*entry
 	events  []Event
-	prev    map[string][]byte // contents before the latest write, by name
 
 	// hist[i] is the state before events[base+i]: the changes since
 	// the latest power cut, at which a power cut may happen.
@@ -111,7 +113,6 @@ func NewFS() *FS {
 	root := &entry{mode: fs.ModeDir | 0o755, modTime: modTime}
 	return &FS{
 		entries: map[string]*entry{".": root},
-		prev:    map[string][]byte{},
 	}
 }
 
@@ -273,11 +274,10 @@ func (f *FS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 		return pathErr("writefile", name, err)
 	}
 	if !exists {
-		f.prev[name] = nil
-		f.entries[name] = &entry{data: slices.Clone(data), mode: perm.Perm(), modTime: modTime}
+		f.entries[name] = &entry{wrote: true, data: slices.Clone(data), mode: perm.Perm(), modTime: modTime}
 		return nil
 	}
-	f.prev[name] = old.data
+	old.prev, old.wrote = old.data, true
 	old.data = slices.Clone(data)
 	old.minSize = min(old.minSize, len(data))
 	old.mode = perm.Perm()
@@ -322,7 +322,6 @@ func (f *FS) Remove(name string) error {
 		return pathErr("remove", name, err)
 	}
 	delete(f.entries, name)
-	delete(f.prev, name)
 	return nil
 }
 
@@ -340,6 +339,21 @@ func (f *FS) Rename(oldname, newname string) error {
 	if p, ok := f.entries[path.Dir(newname)]; !ok || !p.isDir() {
 		return pathErr("rename", newname, fs.ErrNotExist)
 	}
+	if e.isDir() && strings.HasPrefix(newname, oldname+"/") {
+		return pathErr("rename", newname, syscall.EINVAL)
+	}
+	if dst := f.entries[newname]; dst != nil {
+		switch {
+		case dst == e:
+			return nil
+		case e.isDir() && !dst.isDir():
+			return pathErr("rename", newname, syscall.ENOTDIR)
+		case !e.isDir() && dst.isDir():
+			return pathErr("rename", newname, syscall.EISDIR)
+		case dst.isDir() && len(f.readDir(newname)) != 0:
+			return pathErr("rename", newname, syscall.ENOTEMPTY)
+		}
+	}
 	if err := f.injected(Event{Op: OpRename, Name: newname, OldName: oldname}); err != nil {
 		return pathErr("rename", oldname, err)
 	}
@@ -353,10 +367,6 @@ func (f *FS) Rename(oldname, newname string) error {
 	delete(f.entries, oldname)
 	for k, c := range moved {
 		f.entries[k] = c
-	}
-	if p, ok := f.prev[oldname]; ok {
-		f.prev[newname] = p
-		delete(f.prev, oldname)
 	}
 	return nil
 }
@@ -461,7 +471,6 @@ func (f *FS) PowerCut(n int, keep func(name string, unsynced int) int) error {
 		}
 	}
 	f.entries = entries
-	f.prev = map[string][]byte{}
 	f.hist = nil
 	f.base = len(f.events)
 	return nil
@@ -529,8 +538,8 @@ func (f *FS) grown(name string) (*entry, int, bool) {
 	if !ok || e.isDir() {
 		return nil, 0, false
 	}
-	prev, ok := f.prev[name]
-	if !ok || len(e.data) <= len(prev) || !bytes.HasPrefix(e.data, prev) {
+	prev := e.prev
+	if !e.wrote || len(e.data) <= len(prev) || !bytes.HasPrefix(e.data, prev) {
 		return nil, 0, false
 	}
 	return e, len(prev), true

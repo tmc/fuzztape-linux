@@ -299,3 +299,47 @@ func TestFSTearCorruptMinInt(t *testing.T) {
 		t.Fatalf("Corrupt(math.MinInt) left contents unchanged: %q", got)
 	}
 }
+
+func TestRenameTree(t *testing.T) {
+	f := NewFS()
+	for _, dir := range []string{"a", "b"} {
+		if err := f.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.WriteFile("a/log", []byte("abcd"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		from, to string
+		want     error
+	}{
+		{"a", "a/sub", syscall.EINVAL}, {"b", "a", syscall.ENOTEMPTY}, {"a/log", "b", syscall.EISDIR}, {"b", "a/log", syscall.ENOTDIR},
+	} {
+		if err := f.Rename(tt.from, tt.to); !errors.Is(err, tt.want) {
+			t.Fatalf("Rename(%s,%s) = %v, want %v", tt.from, tt.to, err, tt.want)
+		}
+	}
+	for _, pair := range [][2]string{{"a/log", "a/log"}, {"a", "b"}} {
+		if err := f.Rename(pair[0], pair[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, ok := f.Tear("b/log", 0); !ok || n != 1 {
+		t.Fatalf("Tear = %d, %v", n, ok)
+	}
+	for _, path := range []string{"b/log", "b", "."} {
+		if err := f.Sync(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.PowerCut(len(f.Events()), nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := f.ReadFile("b/log"); err != nil || string(data) != "a" {
+		t.Fatalf("after cut: %q, %v", data, err)
+	}
+	if f.Corrupt("b/log", 0, 1) {
+		t.Fatal("write history survived cut")
+	}
+}
