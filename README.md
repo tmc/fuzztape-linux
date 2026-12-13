@@ -105,13 +105,30 @@ for go-linux machines, as `net/http/httptest` does for HTTP servers.
 
 ## Dependencies
 
-The only dependencies are go-linux and fuzztape. `go.mod` replaces
-`github.com/goccy/go-linux` with the
-`github.com/tmc/go-linux` fork (for guest fsync passthrough,
-deterministic machines, copy-on-write restores and
-`Network.SetIntercept`) until those land upstream, and
-replaces `github.com/tmc/fuzztape` with a local checkout at `../fuzztape`
-until fuzztape v0.6.0 is published.
+The module requires Go 1.26. Until fuzztape v0.6.0 is published, use
+a sibling checkout of fuzztape (tested at `080e686`). From this
+repository's root, create a local workspace once:
+
+```
+go work init .
+go work edit -replace=github.com/tmc/fuzztape=../fuzztape
+```
+
+The workspace files are ignored. The versioned go-linux replacement
+in `go.mod` supplies guest fsync, deterministic execution, copy-on-write
+restores and network interception.
+
+When using this checkout from a separate module alongside both
+repositories, run these commands in the consuming module. Go ignores
+replacements in dependencies.
+
+```
+go work init .
+go work edit -replace=github.com/tmc/fuzztape-linux=../fuzztape-linux
+go work edit -replace=github.com/tmc/fuzztape=../fuzztape
+go work edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
+go mod edit -require=github.com/tmc/fuzztape-linux@v0.0.0
+```
 
 ## Tests
 
