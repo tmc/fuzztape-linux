@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	stdnet "net"
+	"os"
 	"slices"
 	"strconv"
 	"sync"
@@ -68,10 +69,11 @@ func (q *NetQueue) Intercept(ctx context.Context, d linux.NetworkDial, dial func
 		return dial(ctx)
 	}
 	return &queueConn{
-		q:    q,
-		d:    d,
-		dial: dial,
-		done: make(chan struct{}),
+		q:       q,
+		d:       d,
+		dial:    dial,
+		done:    make(chan struct{}),
+		changed: make(chan struct{}),
 	}, nil
 }
 
@@ -184,14 +186,32 @@ type queueConn struct {
 	dial func(context.Context) (stdnet.Conn, error)
 	done chan struct{}
 
-	mu       sync.Mutex
-	buf      bytes.Buffer
-	enqueued bool
+	mu                          sync.Mutex
+	buf                         bytes.Buffer
+	enqueued                    bool
+	changed                     chan struct{} // closed when the read deadline changes
+	readDeadline, writeDeadline time.Time
 }
 
 func (c *queueConn) Read([]byte) (int, error) {
-	<-c.done
-	return 0, io.EOF
+	for {
+		c.mu.Lock()
+		deadline, changed := c.readDeadline, c.changed
+		c.mu.Unlock()
+		var timeout <-chan time.Time
+		if !deadline.IsZero() {
+			if !time.Now().Before(deadline) {
+				return 0, os.ErrDeadlineExceeded
+			}
+			timeout = time.After(time.Until(deadline))
+		}
+		select {
+		case <-c.done:
+			return 0, io.EOF
+		case <-changed:
+		case <-timeout:
+		}
+	}
 }
 
 func (c *queueConn) Write(p []byte) (int, error) {
@@ -199,6 +219,9 @@ func (c *queueConn) Write(p []byte) (int, error) {
 	defer c.mu.Unlock()
 	if c.enqueued {
 		return 0, stdnet.ErrClosed
+	}
+	if !c.writeDeadline.IsZero() && !time.Now().Before(c.writeDeadline) {
+		return 0, os.ErrDeadlineExceeded
 	}
 	return c.buf.Write(p)
 }
@@ -245,6 +268,30 @@ func (c *queueConn) RemoteAddr() stdnet.Addr {
 	return &stdnet.TCPAddr{IP: stdnet.ParseIP(host), Port: port}
 }
 
-func (c *queueConn) SetDeadline(time.Time) error      { return nil }
-func (c *queueConn) SetReadDeadline(time.Time) error  { return nil }
-func (c *queueConn) SetWriteDeadline(time.Time) error { return nil }
+func (c *queueConn) SetDeadline(t time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.writeDeadline = t
+	c.setReadDeadline(t)
+	return nil
+}
+
+func (c *queueConn) SetReadDeadline(t time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.setReadDeadline(t)
+	return nil
+}
+
+func (c *queueConn) setReadDeadline(t time.Time) {
+	c.readDeadline = t
+	close(c.changed)
+	c.changed = make(chan struct{})
+}
+
+func (c *queueConn) SetWriteDeadline(t time.Time) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.writeDeadline = t
+	return nil
+}
