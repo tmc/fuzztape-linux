@@ -11,6 +11,51 @@ into every test binary that imports this module. Running such a binary
 is fine. Distributing one puts it under the GPL's terms. See go-linux's
 README, "License". This module's own code is MIT.
 
+## Install
+
+Use Go 1.26 or later. Run these commands in the module containing your
+tests. Go ignores replacements in dependencies, so your module needs
+the same [go-linux fork](https://github.com/tmc/go-linux) as this one.
+It supplies guest fsync, deterministic execution, copy-on-write restores
+and network interception. The replacement applies to the entire module.
+
+```sh
+go mod edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
+```
+
+Save this as `pair_test.go` and run `go test -run TestPair`. Both commands
+start from the same snapshot of the built-in guest.
+
+```go
+package pair_test
+
+import (
+	"testing"
+
+	linux "github.com/goccy/go-linux"
+	"github.com/tmc/fuzztape-linux/linuxtest"
+)
+
+func TestPair(t *testing.T) {
+	f, err := linuxtest.NewFixture(t.Context(), linux.Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	left := []string{"echo", "hello"}
+	right := []string{"printf", "hello\n"}
+	got, err := f.RunPair(t.Context(), linux.Config{}, left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != got[1] || got[0].ExitCode != 0 || got[0].Stdout != "hello\n" {
+		t.Fatalf("unexpected results: %+v", got)
+	}
+}
+```
+
 ## What it gives
 
 - `Fixture` boots a machine once, sets it up (installs a program, starts
@@ -103,38 +148,15 @@ The package is `linuxtest`, not `linuxmachine`. It holds test fixtures
 for go-linux machines, as `net/http/httptest` does for HTTP servers.
 "Machine" already names both fuzztape's `Machine` and go-linux's.
 
-## Dependencies
-
-The module requires Go 1.26. Until fuzztape v0.6.0 is published, use
-a sibling checkout of fuzztape (tested at `080e686`). From this
-repository's root, create a local workspace once:
-
-```
-go work init .
-go work edit -replace=github.com/tmc/fuzztape=../fuzztape
-```
-
-The workspace files are ignored. The versioned go-linux replacement
-in `go.mod` supplies guest fsync, deterministic execution, copy-on-write
-restores and network interception.
-
-When using this checkout from a separate module alongside both
-repositories, run these commands in the consuming module. Go ignores
-replacements in dependencies.
-
-```
-go work init .
-go work edit -replace=github.com/tmc/fuzztape-linux=../fuzztape-linux
-go work edit -replace=github.com/tmc/fuzztape=../fuzztape
-go work edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
-go mod edit -require=github.com/tmc/fuzztape-linux@v0.0.0
-```
-
 ## Tests
 
+From a clone, `go test ./...` uses the fork pinned in `go.mod` and
+[fuzztape v0.5.0](https://github.com/tmc/fuzztape/tree/v0.5.0).
+Use `GOWORK=off` to test those versions if a local workspace is active.
+
 ```
-go test ./...                      # unit tests, examples, guest tests (~1 min)
-go test -short ./...               # no guest machines but the examples
+go test ./...                      # unit tests, examples, guest tests
+go test -short ./...               # short tests and examples
 LINUXTEST_REDIS=1 go test ./...    # also redis:7-alpine (pulled from Docker Hub)
 LINUXTEST_JQ=1 go test ./...       # also jq 1.7.1 differential tests (ghcr.io/jqlang/jq)
 LINUXTEST_SQLITE=1 go test ./...   # also sqlite3 power-cut tests (alpine:3.21)

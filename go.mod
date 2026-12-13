@@ -4,7 +4,7 @@ go 1.26
 
 require (
 	github.com/goccy/go-linux v0.1.1
-	github.com/tmc/fuzztape v0.6.0
+	github.com/tmc/fuzztape v0.5.0
 )
 
 require github.com/goccy/linuxwasm2go v0.1.0 // indirect
