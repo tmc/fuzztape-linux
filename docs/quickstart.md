@@ -1,6 +1,6 @@
 ---
 title: Compare two guest commands
-description: Install v0.3.0 and check that echo and printf produce the same output from separate restores.
+description: Install v0.3.1 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -17,10 +17,12 @@ go mod init example.org/pair
 ## Install linuxtest
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.1
 ```
 
-This selects the matching `github.com/tmc/go-linux` revision automatically.
+Run `go get` before `go mod tidy` so Go selects
+`github.com/tmc/go-linux v0.1.2-fuzztape.1`. Asking for `go-linux@latest`
+directly selects an older stable tag that declares the upstream module path.
 No workspace or replacement directive is required.
 
 The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
@@ -91,7 +93,7 @@ from your module root.
 
 ```sh
 go mod edit -dropreplace=github.com/goccy/go-linux
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.1
 go mod tidy
 go test ./...
 ```
@@ -117,7 +119,7 @@ fault and its repair. Its commands run from the repository root, outside
 the scratch module.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.3.1 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```

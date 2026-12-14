@@ -36,11 +36,11 @@ test distinguishes a lost write from a partially applied one.
 
 ## Before you start
 
-Version v0.3.0 requires Go 1.26 or later on macOS or Linux. You can run
+Version v0.3.1 requires Go 1.26 or later on macOS or Linux. You can run
 the built-in guest without root, Docker or KVM. From a Go module, run
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.1
 ```
 
 The [quickstart](docs/quickstart.md) includes a runnable test and

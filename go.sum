@@ -2,5 +2,5 @@ github.com/goccy/linuxwasm2go v0.2.0 h1:9BVP5aTSNv6sftb32OpuwI4lIBLqtzkwEHoQ2T+L
 github.com/goccy/linuxwasm2go v0.2.0/go.mod h1:zWUfv+mJ5rRb6ghj15dSuWJsJrL3ImO78Oxab91+VGg=
 github.com/tmc/fuzztape v0.5.0 h1:J0SDZYkf3L5j9+HdErYzg3KMGJr0Kj7eAFtHuoIK1Hk=
 github.com/tmc/fuzztape v0.5.0/go.mod h1:i8o+3BDXoUcsYgH3S6pusI2HUcVFgVxwvERdCnFVHU4=
-github.com/tmc/go-linux v0.1.2-0.20261214025536-cdba9f65d485 h1:nbg7u0lk4I6zyNKyz0bOHcfTpvbnyTAC+7QW4UI3IMs=
-github.com/tmc/go-linux v0.1.2-0.20261214025536-cdba9f65d485/go.mod h1:WYdcrQ1L9VHOiG0I77w6pctLEri2sjdgz256iill0N8=
+github.com/tmc/go-linux v0.1.2-fuzztape.1 h1:QKa2Dz+aZgE2J6G0KiNNchtYWthJ5H/8HF/F5APzywQ=
+github.com/tmc/go-linux v0.1.2-fuzztape.1/go.mod h1:WYdcrQ1L9VHOiG0I77w6pctLEri2sjdgz256iill0N8=
