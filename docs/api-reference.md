@@ -100,3 +100,68 @@ func (p *Pipe) Starts() int
 func ExportTxtar(spec TxtarSpec) ([]byte, error)
 func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error
 ```
+
+## Replay manifests
+
+Added in v0.2.0.
+
+```go
+func (f *Fixture) ReplayManifest(token string, config linux.Config,
+    program, modules []byte) ([]byte, error)
+```
+
+Use the minimized replay token, the restore configuration, and the exact
+guest program or script bytes. For `modules`, capture the output of this
+command in the same module and workspace used to build the test.
+
+```sh
+go list -m -json github.com/tmc/fuzztape-linux github.com/tmc/fuzztape \
+  github.com/goccy/go-linux github.com/goccy/linuxwasm2go
+```
+
+The JSON manifest carries the tape inside the token, the guest program's
+SHA-256, selected guest settings, the Go version, host platform and module
+versions. Local modules show as `local`. Save their revisions separately.
+Keep the original fixture and program for replay. The manifest omits
+environment variables, mount contents and host callbacks. Review the tape
+and guest paths before sharing. Use `ExportTxtar` to save mounted files
+and shell commands alongside the manifest.
+
+### Record both sides of a comparison
+
+```go
+func (f *Fixture) PairReplayManifest(token string, config linux.Config,
+    programs [2][]byte, fixture [32]byte, modules []byte) ([]byte, error)
+```
+
+Pass the exact left and right program bytes, in that order, and the
+[prepared tree](exp.md#guestfs) digest from `plan.SHA256()`. The manifest
+records `programsSHA256` and `fixtureSHA256`. The digest covers declared
+files, directories, modes, ownership, absence and reader expectations.
+It excludes hook code, pre-existing guest state and external resources.
+Record those separately if they affect replay.
+
+Both manifest methods put boot settings under `setup` and effective restore
+settings at the top level. They record the configured user, working
+directory, mount paths, deterministic flag, seed and presence of custom
+clock and random sources. Verify the reader on each restore before
+comparing output. The caller chooses how to compare volatile fields.
+
+### Replay the log recovery example
+
+From the repository root, save the [WAL test](examples/wal-recovery.md)
+artifact and extract the token with `jq`.
+
+```sh
+export GOWORK=off
+out=$(mktemp -d)
+go test -count=1 -artifacts -outputdir "$out" ./linuxtest \
+  -run '^TestWALFindsTornRecord$'
+token=$(jq -er .token "$(find "$out" -name wal.json)")
+LINUXTEST_CHILD=TestWALBuggy go test -count=1 ./linuxtest \
+  -run '^TestWALBuggy$' -args -fuzztape.replay="$token"
+```
+
+The first test passes when it finds and reproduces a torn record.
+The second runs the deliberately faulty implementation directly.
+Expect a failing read and a line confirming the token's operation sequence.

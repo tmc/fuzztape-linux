@@ -53,3 +53,27 @@ and open files on external mounts do not survive. Start a fresh
 [pipe](differential-and-pipe.md) after restoring the guest.
 
 For a concrete example, [restart a store with a torn log](examples/wal-recovery.md).
+
+## Keep cases independent
+
+A fresh restore and a pooled reset both return the guest to the saved
+snapshot. The host owns everything passed through the configuration.
+Choose what to share before starting the next case.
+
+| State | What happens between cases |
+| :--- | :--- |
+| Guest memory, root filesystem writes and `/tmp` | Each case starts from the snapshot. Install common inputs before taking it. |
+| Deterministic clock and random stream | A zero `System` inherits the fixture settings. A nonzero `System` replaces the whole group. Set both `Deterministic` and `Seed` to select a new seed. |
+| Host mounts and disks | Writes to shared storage persist. Give each independent case fresh backing storage. Reuse it deliberately for recovery tests. |
+| Host programs, callback logs, custom clocks and random readers | Their Go state persists. Reset it separately or allocate it per case. |
+| Network peers and queues | A guest reset leaves external peers and queued messages alone. Close connections and drain or replace queues. |
+
+Both sides of `RunPair` use the supplied host resources. For identical
+guest file setup, use [guestpair with guestfs](exp.md#guestpair).
+For independent writable host mounts, restore twice with separate filesystems.
+
+A [fixture pool](exp.md#fixturepool) shares its configuration across slots.
+Finish all work with a machine before the callback returns. A callback
+error or panic discards the machine. Cancellation can stop a wait for a
+slot, but cannot interrupt a running callback. Close the pool before
+closing its fixture.
