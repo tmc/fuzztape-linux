@@ -28,7 +28,7 @@ func TestFixtureJITCache(t *testing.T) {
 	if testing.Short() || runtime.GOARCH != "arm64" || runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("requires a guest with native JIT")
 	}
-	fix, err := NewFixture(t.Context(), linux.Config{CPU: linux.CPUConfig{JIT: true}}, nil)
+	fix, err := NewFixture(t.Context(), linux.Config{CPU: linux.CPUConfig{JIT: linux.RegionJIT}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

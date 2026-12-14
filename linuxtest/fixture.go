@@ -28,7 +28,7 @@ type Fixture struct {
 // must detach (daemonize, or start in the background from a shell).
 // Connections and files open on a [linux.Mount] do not survive either.
 //
-// If JIT is enabled without a cache, NewFixture creates one for machines
+// If RegionJIT is enabled without a cache, NewFixture creates one for machines
 // restored with the default CPU settings. Call [Fixture.Close] after use.
 func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context.Context, vm *linux.Machine) error) (*Fixture, error) {
 	vm, err := linux.New(config)
@@ -51,7 +51,7 @@ func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context
 		return nil, fmt.Errorf("linuxtest: snapshot: %w", err)
 	}
 	f := &Fixture{config: config, snap: snap}
-	if config.CPU.JIT && config.CPU.JITCache == nil {
+	if config.CPU.JIT == linux.RegionJIT && config.CPU.JITCache == nil {
 		f.cache = linux.NewJITCache()
 		f.config.CPU.JITCache = f.cache
 	}
@@ -74,8 +74,8 @@ func (f *Fixture) Snapshot() *linux.Snapshot { return f.snap }
 //
 // A fixture made with System.Deterministic set therefore restores
 // deterministic machines: each starts with the same random numbers
-// (from System.Seed) and the same clock, and replays a test case
-// exactly. To vary them by case, set a seed drawn from the case's tape:
+// (from System.Seed) and the same clock, subject to host callbacks
+// and scheduling jitter. To vary them by case, draw a seed from the tape:
 //
 //	Init: func(t *fuzztape.T) *linux.Machine {
 //		return fix.Init(t, linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: int64(t.Uint64())}})
@@ -87,6 +87,14 @@ func (f *Fixture) Snapshot() *linux.Snapshot { return f.snap }
 // config may allow something only if the fixture's machine had a
 // network.
 func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
+	vm, err := linux.Restore(f.snap, f.restoreConfig(config))
+	if err != nil {
+		return nil, fmt.Errorf("linuxtest: restore: %w", err)
+	}
+	return vm, nil
+}
+
+func (f *Fixture) restoreConfig(config linux.Config) linux.Config {
 	if config.Image == nil {
 		config.Image = f.config.Image
 	}
@@ -96,11 +104,7 @@ func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
 	if reflect.ValueOf(config.System).IsZero() {
 		config.System = f.config.System
 	}
-	vm, err := linux.Restore(f.snap, config)
-	if err != nil {
-		return nil, fmt.Errorf("linuxtest: restore: %w", err)
-	}
-	return vm, nil
+	return config
 }
 
 // TB is the part of a test that [Fixture.Init] uses. Both
