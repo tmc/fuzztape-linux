@@ -8,10 +8,10 @@
     <title>Compare two guest commands</title>
     
 <link rel="icon" href="../favicon.svg">
-<meta name="description" content="Install v0.1.0 and check that echo and printf produce the same output from separate restores.">
+<meta name="description" content="Install v0.2.0 and check that echo and printf produce the same output from separate restores.">
 
 <meta property="og:title" content="Compare two guest commands">
-<meta property="og:description" content="Install v0.1.0 and check that echo and printf produce the same output from separate restores.">
+<meta property="og:description" content="Install v0.2.0 and check that echo and printf produce the same output from separate restores.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="fuzztape-linux">
 
@@ -2301,7 +2301,7 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 
             
 <h1 id="compare-two-guest-commands">Compare two guest commands</h1>
-<p>Install v0.1.0 and check that echo and printf produce the same output from separate restores.</p>
+<p>Install v0.2.0 and check that echo and printf produce the same output from separate restores.</p>
 <h2 id="create-a-scratch-module">Create a scratch module</h2>
 <ul>
 <li><strong>Go 1.26 or later</strong></li>
@@ -2318,8 +2318,9 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 <p>Go ignores <code>replace</code> directives inside dependencies, so add the <code>go-linux</code> fork replacement in your own <code>go.mod</code>.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span>github.com/goccy/go-linux<span class="o">=</span>github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
-</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">fork</span><span class="o">=</span>github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
+</span></span><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/goccy/go-linux=</span><span class="nv">$fork</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.2.0
 </span></span></code></pre></div>
 <p>When upgrading, match the fork revision in the new release’s <code>go.mod</code>.</p>
 <p>The <a href="https://github.com/tmc/go-linux">go-linux fork</a> links a GPL-2.0-only
@@ -2371,13 +2372,35 @@ from <code>go test -c</code> or another binary that includes the kernel.</p>
 <p>Both programs wrote <code>hello</code> followed by a newline and exited successfully.
 Try removing <code>\n</code> from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.</p>
+<h2 id="check-a-development-checkout">Check a development checkout</h2>
+<p>The development checkout builds directly from its <code>go.mod</code>. From the
+repository root, run <code>go test ./...</code>. No <code>go.work</code> or sibling repositories
+are required.</p>
+<p>When testing the checkout from a separate consumer module, replace the
+release instructions above with these commands. Set <code>checkout</code> to the
+absolute path of the fuzztape-linux checkout.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/tmc/fuzztape-linux=</span><span class="nv">$checkout</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="nv">fork</span><span class="o">=</span>github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
+</span></span><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/goccy/go-linux=</span><span class="nv">$fork</span><span class="s2">&#34;</span>
+</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.0.0
+</span></span></code></pre></div>
+<p>When upgrading from v0.1.0, update the fork replacement as well.
+For callers that set <code>linux.CPUConfig.JIT</code>, use <code>linux.RegionJIT</code> in
+place of <code>true</code> and <code>linux.NoJIT</code> in place of <code>false</code>. The zero value
+still selects the interpreter. Numeric user and group IDs now work
+without an account database.</p>
+<p>Run <code>scripts/check-consumer.sh</code> from the repository root to test both
+recipes in independent temporary modules. The script disables workspace
+overrides and removes both modules on exit.</p>
 <h2 id="try-a-failing-implementation">Try a failing implementation</h2>
 <p>The <a href="examples/wal-recovery.html">log recovery walkthrough</a> checks a deliberate
 fault and its repair. Its commands run from the repository root, outside
 the scratch module. Use a fresh shell or run <code>unset GOWORK</code> first.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">git clone --branch v0.1.0 https://github.com/tmc/fuzztape-linux.git
+<pre class="chroma"><code><span class="line"><span class="cl">git clone --branch v0.2.0 https://github.com/tmc/fuzztape-linux.git
 </span></span><span class="line"><span class="cl"><span class="nb">cd</span> fuzztape-linux
 </span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./linuxtest -run <span class="s1">&#39;^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$&#39;</span>
 </span></span></code></pre></div>
@@ -2389,7 +2412,7 @@ for tests that add partitions, disk faults or fixture pooling.</p>
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

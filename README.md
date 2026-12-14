@@ -36,7 +36,7 @@ test distinguishes a lost write from a partially applied one.
 
 ## Before you start
 
-Version v0.1.0 requires Go 1.26 or later on macOS or Linux. You can run
+Version v0.2.0 requires Go 1.26 or later on macOS or Linux. You can run
 the built-in guest without root, Docker or KVM. See the
 [installation instructions](docs/quickstart.md) for the required module replacement.
 

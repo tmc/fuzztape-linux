@@ -2367,12 +2367,54 @@ Processes attached through <code>Exec</code> or <code>linux.Cmd</code>, active c
 and open files on external mounts do not survive. Start a fresh
 <a href="differential-and-pipe.html">pipe</a> after restoring the guest.</p>
 <p>For a concrete example, <a href="examples/wal-recovery.html">restart a store with a torn log</a>.</p>
+<h2 id="keep-cases-independent">Keep cases independent</h2>
+<p>A fresh restore and a pooled reset both return the guest to the saved
+snapshot. The host owns everything passed through the configuration.
+Choose what to share before starting the next case.</p>
+<table>
+<thead>
+<tr>
+<th align="left">State</th>
+<th align="left">What happens between cases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Guest memory, root filesystem writes and <code>/tmp</code></td>
+<td align="left">Each case starts from the snapshot. Install common inputs before taking it.</td>
+</tr>
+<tr>
+<td align="left">Deterministic clock and random stream</td>
+<td align="left">A zero <code>System</code> inherits the fixture settings. A nonzero <code>System</code> replaces the whole group. Set both <code>Deterministic</code> and <code>Seed</code> to select a new seed.</td>
+</tr>
+<tr>
+<td align="left">Host mounts and disks</td>
+<td align="left">Writes to shared storage persist. Give each independent case fresh backing storage. Reuse it deliberately for recovery tests.</td>
+</tr>
+<tr>
+<td align="left">Host programs, callback logs, custom clocks and random readers</td>
+<td align="left">Their Go state persists. Reset it separately or allocate it per case.</td>
+</tr>
+<tr>
+<td align="left">Network peers and queues</td>
+<td align="left">A guest reset leaves external peers and queued messages alone. Close connections and drain or replace queues.</td>
+</tr>
+</tbody>
+</table>
+<p>Both sides of <code>RunPair</code> use the supplied host resources. For identical
+guest file setup, use <a href="exp.html#guestpair">guestpair with guestfs</a>.
+For independent writable host mounts, restore twice with separate filesystems.</p>
+<p>A <a href="exp.html#fixturepool">fixture pool</a> shares its configuration across slots.
+Finish all work with a machine before the callback returns. A callback
+error or panic discards the machine. Cancellation can stop a wait for a
+slot, but cannot interrupt a running callback. Close the pool before
+closing its fixture.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

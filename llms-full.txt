@@ -38,7 +38,7 @@ test distinguishes a lost write from a partially applied one.
 
 ## Before you start
 
-Version v0.1.0 requires Go 1.26 or later on macOS or Linux. You can run
+Version v0.2.0 requires Go 1.26 or later on macOS or Linux. You can run
 the built-in guest without root, Docker or KVM. See the
 [installation instructions](docs/quickstart.md) for the required module replacement.
 
@@ -53,7 +53,7 @@ notes before distributing compiled tests.
 
 ---
 title: Compare two guest commands
-description: Install v0.1.0 and check that echo and printf produce the same output from separate restores.
+description: Install v0.2.0 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -73,8 +73,9 @@ go mod init example.org/pair
 Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`.
 
 ```sh
-go mod edit -replace=github.com/goccy/go-linux=github.com/tmc/go-linux@v0.1.2-0.20261212023457-f641399627fb
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.1.0
+fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
+go mod edit -replace="github.com/goccy/go-linux=$fork"
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.2.0
 ```
 
 When upgrading, match the fork revision in the new release’s `go.mod`.
@@ -135,6 +136,33 @@ Both programs wrote `hello` followed by a newline and exited successfully.
 Try removing `\n` from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.
 
+## Check a development checkout
+
+The development checkout builds directly from its `go.mod`. From the
+repository root, run `go test ./...`. No `go.work` or sibling repositories
+are required.
+
+When testing the checkout from a separate consumer module, replace the
+release instructions above with these commands. Set `checkout` to the
+absolute path of the fuzztape-linux checkout.
+
+```sh
+go mod edit -replace="github.com/tmc/fuzztape-linux=$checkout"
+fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
+go mod edit -replace="github.com/goccy/go-linux=$fork"
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.0.0
+```
+
+When upgrading from v0.1.0, update the fork replacement as well.
+For callers that set `linux.CPUConfig.JIT`, use `linux.RegionJIT` in
+place of `true` and `linux.NoJIT` in place of `false`. The zero value
+still selects the interpreter. Numeric user and group IDs now work
+without an account database.
+
+Run `scripts/check-consumer.sh` from the repository root to test both
+recipes in independent temporary modules. The script disables workspace
+overrides and removes both modules on exit.
+
 ## Try a failing implementation
 
 The [log recovery walkthrough](examples/wal-recovery.md) checks a deliberate
@@ -142,7 +170,7 @@ fault and its repair. Its commands run from the repository root, outside
 the scratch module. Use a fresh shell or run `unset GOWORK` first.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.2.0 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```
@@ -209,6 +237,30 @@ and open files on external mounts do not survive. Start a fresh
 [pipe](differential-and-pipe.md) after restoring the guest.
 
 For a concrete example, [restart a store with a torn log](examples/wal-recovery.md).
+
+## Keep cases independent
+
+A fresh restore and a pooled reset both return the guest to the saved
+snapshot. The host owns everything passed through the configuration.
+Choose what to share before starting the next case.
+
+| State | What happens between cases |
+| :--- | :--- |
+| Guest memory, root filesystem writes and `/tmp` | Each case starts from the snapshot. Install common inputs before taking it. |
+| Deterministic clock and random stream | A zero `System` inherits the fixture settings. A nonzero `System` replaces the whole group. Set both `Deterministic` and `Seed` to select a new seed. |
+| Host mounts and disks | Writes to shared storage persist. Give each independent case fresh backing storage. Reuse it deliberately for recovery tests. |
+| Host programs, callback logs, custom clocks and random readers | Their Go state persists. Reset it separately or allocate it per case. |
+| Network peers and queues | A guest reset leaves external peers and queued messages alone. Close connections and drain or replace queues. |
+
+Both sides of `RunPair` use the supplied host resources. For identical
+guest file setup, use [guestpair with guestfs](exp.md#guestpair).
+For independent writable host mounts, restore twice with separate filesystems.
+
+A [fixture pool](exp.md#fixturepool) shares its configuration across slots.
+Finish all work with a machine before the callback returns. A callback
+error or panic discards the machine. Cancellation can stop a wait for a
+slot, but cannot interrupt a running callback. Close the pool before
+closing its fixture.
 
 
 --- docs/filesystem-and-powercut.html
@@ -532,9 +584,83 @@ Each package passed on macOS in the recorded run. Timings vary by host.
 
 Install fixture files and verify guest filesystem assertions cleanly without writing shell one-liners. See [exp/guestfs/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/guestfs/example_test.go).
 
+### Prepare a tree and check the reader
+
+List new directories explicitly. The plan
+creates parents before children and copies file bytes, modes and IDs.
+An empty directory and a missing parent can produce different results.
+
+```go
+reader := guestfs.Identity{UID: 4567, GID: 4567}
+mode := fs.FileMode(0o600)
+setup := guestfs.Setup{
+    Reader: &reader,
+    Directories: []guestfs.Directory{
+        {Path: "/tmp/empty", Mode: 0o755, Empty: true},
+    },
+    Files: []guestfs.File{
+        {Path: "/tmp/input", Data: []byte("a\x00b"), Owner: &reader},
+        {Path: "/tmp/private", Mode: &mode,
+            Owner: &guestfs.Identity{}, Denied: true},
+    },
+    CleanPaths: []string{"/tmp/missing", "/tmp/empty/input"},
+}
+plan, err := setup.Prepare()
+```
+
+Set `config.Process.User = "4567:4567"` and `config.Process.WorkDir = "/tmp"`.
+The numeric pair works without `/etc/passwd` or `/etc/group`. The reader
+check verifies both IDs. A failed identity lookup stops setup. The check
+for a denied file requires the BusyBox English permission diagnostic.
+Ownership uses native `Lchown` and `Lstat`. Use a quiescent guest with
+trusted parents.
+
+Use `plan.Apply(ctx, vm)` to install and verify the tree. To check a
+snapshot without repairing it, use `plan.Verify(ctx, vm)` after restore.
+It skips the setup hook and checks the actual command user's identity and
+reads when `Reader` is set. For a tree installed as root before snapshot,
+prepare a separate verification plan with the reader and expected denials.
+Pass `guestfs.Setup{Hook: plan.Verify}` to `guestpair.Run` to check both
+restores before the commands run.
+
 ## `guestpair`
 
 Apply a single `guestfs` setup plan to two independent restores of a `Fixture`, run a pair of commands, and inspect per-phase timings alongside outputs. See [exp/guestpair/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/guestpair/example_test.go).
+
+### Run a bounded batch
+
+Prepare the setup once and reuse it across pairs.
+Each command gets a fresh restore. A limit of one preserves execution
+order. Higher limits require concurrency-safe host resources and hooks.
+
+```go
+pairs := []guestpair.Pair{
+    {Left: left, Right: right, Plan: plan},
+    {Left: otherLeft, Right: otherRight, Plan: plan},
+}
+for i, item := range guestpair.Batch(ctx, fixture, config, pairs, 2) {
+    if item.Err != nil {
+        t.Errorf("pair %d started=%t completed=%v: %v",
+            i, item.Started, item.Result.Completed, item.Err)
+        continue
+    }
+    compare(item.Result.Results[0], item.Result.Results[1])
+}
+```
+
+Results stay in input order. Each side records stdout, stderr, exit code,
+signal and phase timings. Nonzero exits and signals are command outcomes.
+Cancellation and setup errors appear on the affected items. Use a context
+deadline to bound command time. Compare boot and snapshot cost, `RunPair`
+and batches of eight on your host with
+
+```sh
+GOWORK=off go test ./exp/guestpair -run '^$' -bench BenchmarkPairs
+```
+
+For batches, `ns/pair` measures elapsed time divided by pairs. Phase
+metrics sum time spent on both sides per pair, so they overlap across
+workers. The benchmark uses `true` to measure harness overhead.
 
 ## `failnth`
 
@@ -551,6 +677,38 @@ Simulate interrupted block-device writes and reboot a fresh guest machine agains
 ## `fixturepool`
 
 Cap concurrent `Fixture` restores in parallel tests and reset machines between calls. See [exp/fixturepool/example_test.go](https://github.com/tmc/fuzztape-linux/blob/main/exp/fixturepool/example_test.go).
+
+The default regression compares eight resets of one previously used machine
+with eight fresh restores. It samples time first on each tape, before
+other commands can affect the guest clock. It checks guest files, random output,
+host program and filesystem events, environment and working directory.
+The test replaces the host filesystem and clears program logs between cases.
+
+To run the longer comparison from the repository root, use
+
+```sh
+GOWORK=off LINUXTEST_POOL_CAMPAIGN=1 go test -count=1 -v \
+  ./exp/fixturepool -run '^TestDiff'
+```
+
+The campaign compares 20 pairs of fresh restores and 200 fresh restores
+against pooled resets. It also compares clocks after intervening commands.
+Under heavy load with the race detector, those later readings have differed
+by several milliseconds even without a reported scheduling fallback.
+Run the full campaign without race instrumentation to measure these differences.
+
+The campaign also plants five differences and checks that each
+shrinks to a single operation. Any reported scheduling fallback fails the
+comparison, even when both guests fall back.
+
+The pinned guest advances its monotonic clock by 20 µs per read. Fresh
+and pooled runs have differed by up to 13 reads. The test allows up to
+15 whole steps (300 µs) on each clock and logs the largest difference.
+This tolerance applies only to the clock observations in these tests.
+A malformed reading fails.
+
+Running the Consumer workflow manually also runs this campaign on Linux
+and macOS. Pushes and pull requests run the shorter regression.
 
 
 --- docs/api-reference.html
@@ -657,6 +815,71 @@ func (p *Pipe) Starts() int
 func ExportTxtar(spec TxtarSpec) ([]byte, error)
 func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error
 ```
+
+## Replay manifests
+
+Added in v0.2.0.
+
+```go
+func (f *Fixture) ReplayManifest(token string, config linux.Config,
+    program, modules []byte) ([]byte, error)
+```
+
+Use the minimized replay token, the restore configuration, and the exact
+guest program or script bytes. For `modules`, capture the output of this
+command in the same module and workspace used to build the test.
+
+```sh
+go list -m -json github.com/tmc/fuzztape-linux github.com/tmc/fuzztape \
+  github.com/goccy/go-linux github.com/goccy/linuxwasm2go
+```
+
+The JSON manifest carries the tape inside the token, the guest program's
+SHA-256, selected guest settings, the Go version, host platform and module
+versions. Local modules show as `local`. Save their revisions separately.
+Keep the original fixture and program for replay. The manifest omits
+environment variables, mount contents and host callbacks. Review the tape
+and guest paths before sharing. Use `ExportTxtar` to save mounted files
+and shell commands alongside the manifest.
+
+### Record both sides of a comparison
+
+```go
+func (f *Fixture) PairReplayManifest(token string, config linux.Config,
+    programs [2][]byte, fixture [32]byte, modules []byte) ([]byte, error)
+```
+
+Pass the exact left and right program bytes, in that order, and the
+[prepared tree](exp.md#guestfs) digest from `plan.SHA256()`. The manifest
+records `programsSHA256` and `fixtureSHA256`. The digest covers declared
+files, directories, modes, ownership, absence and reader expectations.
+It excludes hook code, pre-existing guest state and external resources.
+Record those separately if they affect replay.
+
+Both manifest methods put boot settings under `setup` and effective restore
+settings at the top level. They record the configured user, working
+directory, mount paths, deterministic flag, seed and presence of custom
+clock and random sources. Verify the reader on each restore before
+comparing output. The caller chooses how to compare volatile fields.
+
+### Replay the log recovery example
+
+From the repository root, save the [WAL test](examples/wal-recovery.md)
+artifact and extract the token with `jq`.
+
+```sh
+export GOWORK=off
+out=$(mktemp -d)
+go test -count=1 -artifacts -outputdir "$out" ./linuxtest \
+  -run '^TestWALFindsTornRecord$'
+token=$(jq -er .token "$(find "$out" -name wal.json)")
+LINUXTEST_CHILD=TestWALBuggy go test -count=1 ./linuxtest \
+  -run '^TestWALBuggy$' -args -fuzztape.replay="$token"
+```
+
+The first test passes when it finds and reproduces a torn record.
+The second runs the deliberately faulty implementation directly.
+Expect a failing read and a line confirming the token's operation sequence.
 
 
 --- docs/style.html

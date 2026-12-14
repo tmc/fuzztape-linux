@@ -2351,8 +2351,74 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 </table>
 <h2 id="guestfs"><code>guestfs</code></h2>
 <p>Install fixture files and verify guest filesystem assertions cleanly without writing shell one-liners. See <a href="https://github.com/tmc/fuzztape-linux/blob/main/exp/guestfs/example_test.go">exp/guestfs/example_test.go</a>.</p>
+<h3 id="prepare-a-tree-and-check-the-reader">Prepare a tree and check the reader</h3>
+<p>List new directories explicitly. The plan
+creates parents before children and copies file bytes, modes and IDs.
+An empty directory and a missing parent can produce different results.</p>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">reader</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">guestfs</span><span class="p">.</span><span class="nx">Identity</span><span class="p">{</span><span class="nx">UID</span><span class="p">:</span><span class="w"> </span><span class="mi">4567</span><span class="p">,</span><span class="w"> </span><span class="nx">GID</span><span class="p">:</span><span class="w"> </span><span class="mi">4567</span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="nx">mode</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">fs</span><span class="p">.</span><span class="nf">FileMode</span><span class="p">(</span><span class="mi">0</span><span class="nx">o600</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="nx">setup</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">guestfs</span><span class="p">.</span><span class="nx">Setup</span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">Reader</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">reader</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">Directories</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">guestfs</span><span class="p">.</span><span class="nx">Directory</span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">{</span><span class="nx">Path</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;/tmp/empty&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Mode</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="nx">o755</span><span class="p">,</span><span class="w"> </span><span class="nx">Empty</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">Files</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nx">guestfs</span><span class="p">.</span><span class="nx">File</span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">{</span><span class="nx">Path</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;/tmp/input&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Data</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="nb">byte</span><span class="p">(</span><span class="s">&#34;a\x00b&#34;</span><span class="p">),</span><span class="w"> </span><span class="nx">Owner</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">reader</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">{</span><span class="nx">Path</span><span class="p">:</span><span class="w"> </span><span class="s">&#34;/tmp/private&#34;</span><span class="p">,</span><span class="w"> </span><span class="nx">Mode</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">mode</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="nx">Owner</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nx">guestfs</span><span class="p">.</span><span class="nx">Identity</span><span class="p">{},</span><span class="w"> </span><span class="nx">Denied</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">CleanPaths</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;/tmp/missing&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;/tmp/empty/input&#34;</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="nx">plan</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">setup</span><span class="p">.</span><span class="nf">Prepare</span><span class="p">()</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Set <code>config.Process.User = &quot;4567:4567&quot;</code> and <code>config.Process.WorkDir = &quot;/tmp&quot;</code>.
+The numeric pair works without <code>/etc/passwd</code> or <code>/etc/group</code>. The reader
+check verifies both IDs. A failed identity lookup stops setup. The check
+for a denied file requires the BusyBox English permission diagnostic.
+Ownership uses native <code>Lchown</code> and <code>Lstat</code>. Use a quiescent guest with
+trusted parents.</p>
+<p>Use <code>plan.Apply(ctx, vm)</code> to install and verify the tree. To check a
+snapshot without repairing it, use <code>plan.Verify(ctx, vm)</code> after restore.
+It skips the setup hook and checks the actual command user&rsquo;s identity and
+reads when <code>Reader</code> is set. For a tree installed as root before snapshot,
+prepare a separate verification plan with the reader and expected denials.
+Pass <code>guestfs.Setup{Hook: plan.Verify}</code> to <code>guestpair.Run</code> to check both
+restores before the commands run.</p>
 <h2 id="guestpair"><code>guestpair</code></h2>
 <p>Apply a single <code>guestfs</code> setup plan to two independent restores of a <code>Fixture</code>, run a pair of commands, and inspect per-phase timings alongside outputs. See <a href="https://github.com/tmc/fuzztape-linux/blob/main/exp/guestpair/example_test.go">exp/guestpair/example_test.go</a>.</p>
+<h3 id="run-a-bounded-batch">Run a bounded batch</h3>
+<p>Prepare the setup once and reuse it across pairs.
+Each command gets a fresh restore. A limit of one preserves execution
+order. Higher limits require concurrency-safe host resources and hooks.</p>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nx">pairs</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="p">[]</span><span class="nx">guestpair</span><span class="p">.</span><span class="nx">Pair</span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">{</span><span class="nx">Left</span><span class="p">:</span><span class="w"> </span><span class="nx">left</span><span class="p">,</span><span class="w"> </span><span class="nx">Right</span><span class="p">:</span><span class="w"> </span><span class="nx">right</span><span class="p">,</span><span class="w"> </span><span class="nx">Plan</span><span class="p">:</span><span class="w"> </span><span class="nx">plan</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">{</span><span class="nx">Left</span><span class="p">:</span><span class="w"> </span><span class="nx">otherLeft</span><span class="p">,</span><span class="w"> </span><span class="nx">Right</span><span class="p">:</span><span class="w"> </span><span class="nx">otherRight</span><span class="p">,</span><span class="w"> </span><span class="nx">Plan</span><span class="p">:</span><span class="w"> </span><span class="nx">plan</span><span class="p">},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">for</span><span class="w"> </span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">item</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">guestpair</span><span class="p">.</span><span class="nf">Batch</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="nx">fixture</span><span class="p">,</span><span class="w"> </span><span class="nx">config</span><span class="p">,</span><span class="w"> </span><span class="nx">pairs</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">item</span><span class="p">.</span><span class="nx">Err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nx">t</span><span class="p">.</span><span class="nf">Errorf</span><span class="p">(</span><span class="s">&#34;pair %d started=%t completed=%v: %v&#34;</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">item</span><span class="p">.</span><span class="nx">Started</span><span class="p">,</span><span class="w"> </span><span class="nx">item</span><span class="p">.</span><span class="nx">Result</span><span class="p">.</span><span class="nx">Completed</span><span class="p">,</span><span class="w"> </span><span class="nx">item</span><span class="p">.</span><span class="nx">Err</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">continue</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nf">compare</span><span class="p">(</span><span class="nx">item</span><span class="p">.</span><span class="nx">Result</span><span class="p">.</span><span class="nx">Results</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="nx">item</span><span class="p">.</span><span class="nx">Result</span><span class="p">.</span><span class="nx">Results</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Results stay in input order. Each side records stdout, stderr, exit code,
+signal and phase timings. Nonzero exits and signals are command outcomes.
+Cancellation and setup errors appear on the affected items. Use a context
+deadline to bound command time. Compare boot and snapshot cost, <code>RunPair</code>
+and batches of eight on your host with</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">GOWORK</span><span class="o">=</span>off go <span class="nb">test</span> ./exp/guestpair -run <span class="s1">&#39;^$&#39;</span> -bench BenchmarkPairs
+</span></span></code></pre></div>
+<p>For batches, <code>ns/pair</code> measures elapsed time divided by pairs. Phase
+metrics sum time spent on both sides per pair, so they overlap across
+workers. The benchmark uses <code>true</code> to measure harness overhead.</p>
 <h2 id="failnth"><code>failnth</code></h2>
 <p>Systematically fail the 1st, 2nd, &hellip;, Nth filesystem operation across repeated runs to find unhandled error paths without relying on random fault timing. See <a href="https://github.com/tmc/fuzztape-linux/blob/main/exp/failnth/example_test.go">exp/failnth/example_test.go</a>.</p>
 <h2 id="cluster"><code>cluster</code></h2>
@@ -2361,12 +2427,38 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 <p>Simulate interrupted block-device writes and reboot a fresh guest machine against the partially durable disk image. See <a href="https://github.com/tmc/fuzztape-linux/blob/main/exp/crashdisk/example_test.go">exp/crashdisk/example_test.go</a>.</p>
 <h2 id="fixturepool"><code>fixturepool</code></h2>
 <p>Cap concurrent <code>Fixture</code> restores in parallel tests and reset machines between calls. See <a href="https://github.com/tmc/fuzztape-linux/blob/main/exp/fixturepool/example_test.go">exp/fixturepool/example_test.go</a>.</p>
+<p>The default regression compares eight resets of one previously used machine
+with eight fresh restores. It samples time first on each tape, before
+other commands can affect the guest clock. It checks guest files, random output,
+host program and filesystem events, environment and working directory.
+The test replaces the host filesystem and clears program logs between cases.</p>
+<p>To run the longer comparison from the repository root, use</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">GOWORK</span><span class="o">=</span>off <span class="nv">LINUXTEST_POOL_CAMPAIGN</span><span class="o">=</span><span class="m">1</span> go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v <span class="se">\
+</span></span></span><span class="line"><span class="cl">  ./exp/fixturepool -run <span class="s1">&#39;^TestDiff&#39;</span>
+</span></span></code></pre></div>
+<p>The campaign compares 20 pairs of fresh restores and 200 fresh restores
+against pooled resets. It also compares clocks after intervening commands.
+Under heavy load with the race detector, those later readings have differed
+by several milliseconds even without a reported scheduling fallback.
+Run the full campaign without race instrumentation to measure these differences.</p>
+<p>The campaign also plants five differences and checks that each
+shrinks to a single operation. Any reported scheduling fallback fails the
+comparison, even when both guests fall back.</p>
+<p>The pinned guest advances its monotonic clock by 20 µs per read. Fresh
+and pooled runs have differed by up to 13 reads. The test allows up to
+15 whole steps (300 µs) on each clock and logs the largest difference.
+This tolerance applies only to the clock observations in these tests.
+A malformed reading fails.</p>
+<p>Running the Consumer workflow manually also runs this campaign on Linux
+and macOS. Pushes and pull requests run the shorter regression.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 

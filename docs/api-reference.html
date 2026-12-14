@@ -2387,12 +2387,67 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">ExportTxtar</span><span class="p">(</span><span class="nx">spec</span><span class="w"> </span><span class="nx">TxtarSpec</span><span class="p">)</span><span class="w"> </span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">ReplayTxtar</span><span class="p">(</span><span class="nx">ctx</span><span class="w"> </span><span class="nx">context</span><span class="p">.</span><span class="nx">Context</span><span class="p">,</span><span class="w"> </span><span class="nx">fix</span><span class="w"> </span><span class="o">*</span><span class="nx">Fixture</span><span class="p">,</span><span class="w"> </span><span class="nx">config</span><span class="w"> </span><span class="nx">linux</span><span class="p">.</span><span class="nx">Config</span><span class="p">,</span><span class="w"> </span><span class="nx">archive</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="kt">error</span><span class="w">
 </span></span></span></code></pre></div>
+<h2 id="replay-manifests">Replay manifests</h2>
+<p>Added in v0.2.0.</p>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">Fixture</span><span class="p">)</span><span class="w"> </span><span class="nf">ReplayManifest</span><span class="p">(</span><span class="nx">token</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">config</span><span class="w"> </span><span class="nx">linux</span><span class="p">.</span><span class="nx">Config</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">program</span><span class="p">,</span><span class="w"> </span><span class="nx">modules</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Use the minimized replay token, the restore configuration, and the exact
+guest program or script bytes. For <code>modules</code>, capture the output of this
+command in the same module and workspace used to build the test.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go list -m -json github.com/tmc/fuzztape-linux github.com/tmc/fuzztape <span class="se">\
+</span></span></span><span class="line"><span class="cl">  github.com/goccy/go-linux github.com/goccy/linuxwasm2go
+</span></span></code></pre></div>
+<p>The JSON manifest carries the tape inside the token, the guest program&rsquo;s
+SHA-256, selected guest settings, the Go version, host platform and module
+versions. Local modules show as <code>local</code>. Save their revisions separately.
+Keep the original fixture and program for replay. The manifest omits
+environment variables, mount contents and host callbacks. Review the tape
+and guest paths before sharing. Use <code>ExportTxtar</code> to save mounted files
+and shell commands alongside the manifest.</p>
+<h3 id="record-both-sides-of-a-comparison">Record both sides of a comparison</h3>
+<div class="md-code" data-language="Go">
+<span class="md-code-lang" aria-hidden="true">Go</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="o">*</span><span class="nx">Fixture</span><span class="p">)</span><span class="w"> </span><span class="nf">PairReplayManifest</span><span class="p">(</span><span class="nx">token</span><span class="w"> </span><span class="kt">string</span><span class="p">,</span><span class="w"> </span><span class="nx">config</span><span class="w"> </span><span class="nx">linux</span><span class="p">.</span><span class="nx">Config</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">programs</span><span class="w"> </span><span class="p">[</span><span class="mi">2</span><span class="p">][]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">fixture</span><span class="w"> </span><span class="p">[</span><span class="mi">32</span><span class="p">]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="nx">modules</span><span class="w"> </span><span class="p">[]</span><span class="kt">byte</span><span class="p">)</span><span class="w"> </span><span class="p">([]</span><span class="kt">byte</span><span class="p">,</span><span class="w"> </span><span class="kt">error</span><span class="p">)</span><span class="w">
+</span></span></span></code></pre></div>
+<p>Pass the exact left and right program bytes, in that order, and the
+<a href="exp.html#guestfs">prepared tree</a> digest from <code>plan.SHA256()</code>. The manifest
+records <code>programsSHA256</code> and <code>fixtureSHA256</code>. The digest covers declared
+files, directories, modes, ownership, absence and reader expectations.
+It excludes hook code, pre-existing guest state and external resources.
+Record those separately if they affect replay.</p>
+<p>Both manifest methods put boot settings under <code>setup</code> and effective restore
+settings at the top level. They record the configured user, working
+directory, mount paths, deterministic flag, seed and presence of custom
+clock and random sources. Verify the reader on each restore before
+comparing output. The caller chooses how to compare volatile fields.</p>
+<h3 id="replay-the-log-recovery-example">Replay the log recovery example</h3>
+<p>From the repository root, save the <a href="examples/wal-recovery.html">WAL test</a>
+artifact and extract the token with <code>jq</code>.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl"><span class="nb">export</span> <span class="nv">GOWORK</span><span class="o">=</span>off
+</span></span><span class="line"><span class="cl"><span class="nv">out</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
+</span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -artifacts -outputdir <span class="s2">&#34;</span><span class="nv">$out</span><span class="s2">&#34;</span> ./linuxtest <span class="se">\
+</span></span></span><span class="line"><span class="cl">  -run <span class="s1">&#39;^TestWALFindsTornRecord$&#39;</span>
+</span></span><span class="line"><span class="cl"><span class="nv">token</span><span class="o">=</span><span class="k">$(</span>jq -er .token <span class="s2">&#34;</span><span class="k">$(</span>find <span class="s2">&#34;</span><span class="nv">$out</span><span class="s2">&#34;</span> -name wal.json<span class="k">)</span><span class="s2">&#34;</span><span class="k">)</span>
+</span></span><span class="line"><span class="cl"><span class="nv">LINUXTEST_CHILD</span><span class="o">=</span>TestWALBuggy go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> ./linuxtest <span class="se">\
+</span></span></span><span class="line"><span class="cl">  -run <span class="s1">&#39;^TestWALBuggy$&#39;</span> -args -fuzztape.replay<span class="o">=</span><span class="s2">&#34;</span><span class="nv">$token</span><span class="s2">&#34;</span>
+</span></span></code></pre></div>
+<p>The first test passes when it finds and reproduces a torn record.
+The second runs the deliberately faulty implementation directly.
+Expect a failing read and a line confirming the token&rsquo;s operation sequence.</p>
 
 
             
 
 <footer class="page-footer">
-    <div class="last-updated">Last updated: 2026-12-13</div>
+    <div class="last-updated">Last updated: 2026-12-14</div>
     
 </footer>
 
