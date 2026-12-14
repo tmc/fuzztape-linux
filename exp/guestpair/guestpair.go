@@ -25,6 +25,7 @@ type Timing struct {
 // the files found at paths that were expected to be absent.
 type Result struct {
 	Results     [2]linux.Result
+	Completed   [2]bool // Exec returned a result, including nonzero exit or signal
 	Timing      [2]Timing
 	PreExisting [2]map[string]guestfs.Digest
 }
@@ -50,7 +51,12 @@ func Run(ctx context.Context, f *linuxtest.Fixture, config linux.Config, setup g
 	if err != nil {
 		return r, fmt.Errorf("guestpair: prepare: %w", err)
 	}
-	for i, args := range [2][]string{slices.Clone(left), slices.Clone(right)} {
+	return runPair(ctx, f, config, plan, [2][]string{slices.Clone(left), slices.Clone(right)})
+}
+
+func runPair(ctx context.Context, f *linuxtest.Fixture, config linux.Config, plan *guestfs.Plan, pair [2][]string) (Result, error) {
+	var r Result
+	for i, args := range pair {
 		if err := r.run(ctx, f, config, plan, i, args); err != nil {
 			side := [2]string{"left", "right"}[i]
 			return r, fmt.Errorf("guestpair: %s %s: %w", side, args[0], err)
@@ -62,6 +68,9 @@ func Run(ctx context.Context, f *linuxtest.Fixture, config linux.Config, setup g
 func (r *Result) run(ctx context.Context, f *linuxtest.Fixture, config linux.Config, plan *guestfs.Plan, i int, args []string) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if f == nil || f.Snapshot() == nil {
+		return errors.New("missing fixture")
 	}
 	t := &r.Timing[i]
 	start := time.Now()
@@ -78,7 +87,9 @@ func (r *Result) run(ctx context.Context, f *linuxtest.Fixture, config linux.Con
 	}()
 
 	start = time.Now()
-	r.PreExisting[i], err = plan.Apply(ctx, vm)
+	if plan != nil {
+		r.PreExisting[i], err = plan.Apply(ctx, vm)
+	}
 	t.Setup = time.Since(start)
 	if err != nil {
 		return fmt.Errorf("setup: %w", err)
@@ -89,5 +100,6 @@ func (r *Result) run(ctx context.Context, f *linuxtest.Fixture, config linux.Con
 	start = time.Now()
 	r.Results[i], err = vm.Exec(ctx, args[0], args[1:]...)
 	t.Exec = time.Since(start)
+	r.Completed[i] = err == nil
 	return err
 }
