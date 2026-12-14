@@ -3,7 +3,7 @@ title: Test Linux programs from Go
 description: Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
 ---
 
-![fuzztape-linux](docs/assets/brand/linux-beak.svg)
+![fuzztape-linux](docs/assets/brand/signature-linux-cobalt.svg)
 
 What happens if a program reads half a record after a restart?
 With `linuxtest`, a Go test runs the program in a Linux machine inside
@@ -44,7 +44,7 @@ go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 ```
 
 The [quickstart](docs/quickstart.md) includes a runnable test and
-[upgrade instructions](docs/quickstart.md#upgrade-from-v03x).
+[upgrade instructions](docs/quickstart.md#upgrade-from-v0-3-x).
 Start with `linuxtest.Config{}` for the built-in guest.
 
 This module's code is MIT licensed. The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license)

@@ -63,7 +63,7 @@ function inspectPage({ home, mobile }) {
     }
   }
   if (home) {
-    const logo = document.querySelector('main img[src$="linux-beak.svg"]');
+    const logo = document.querySelector('main img[src$="signature-linux-cobalt.svg"]');
     if (!logo?.naturalWidth) errors.push("missing Linux mark");
   }
   if (!document.querySelector(".site-nav .nav-item")) errors.push("missing navigation");
