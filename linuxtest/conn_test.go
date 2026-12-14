@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/tmc/fuzztape/faults"
-	linux "github.com/tmc/go-linux"
-	"github.com/tmc/go-linux/net"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	"github.com/tmc/go-linux/fuzztapelinux/net"
 )
 
 // tcpPair returns the two ends of a loopback TCP connection.

@@ -9,7 +9,7 @@ import (
 	"runtime"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 type replayManifest struct {
@@ -116,7 +116,8 @@ func (f *Fixture) manifest(token string, config linux.Config, modules []byte) (*
 			return nil, fmt.Errorf("linuxtest: decode module list: %w", err)
 		}
 		switch mod.Path {
-		case "github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape", "github.com/tmc/go-linux", "github.com/goccy/linuxwasm2go":
+		case "github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape", "github.com/tmc/go-linux",
+			"github.com/tmc/go-linux/fuzztapelinux", "github.com/goccy/linuxwasm2go":
 			version := mod.Version
 			if r := mod.Replace; r != nil {
 				version = ""

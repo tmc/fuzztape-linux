@@ -8,7 +8,7 @@ import (
 
 	"github.com/tmc/fuzztape-linux/exp/cluster"
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func TestInvalidNodes(t *testing.T) {

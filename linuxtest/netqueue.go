@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // A QueuedMessage is one buffered message intercepted on a [linux.Network]

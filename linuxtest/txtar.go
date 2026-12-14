@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // TxtarSpec describes a self-contained failure reproducer in txtar format.

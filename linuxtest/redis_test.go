@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
-	"github.com/tmc/go-linux/oci"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	"github.com/tmc/go-linux/fuzztapelinux/oci"
 )
 
 // The redis tests pull redis:7-alpine from Docker Hub; they run only

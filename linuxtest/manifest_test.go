@@ -10,13 +10,14 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func replayModules(ctx context.Context) ([]byte, error) {
 	return exec.CommandContext(ctx, "go", "list", "-m", "-json",
 		"github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape",
-		"github.com/tmc/go-linux", "github.com/goccy/linuxwasm2go").Output()
+		"github.com/tmc/go-linux",
+		"github.com/tmc/go-linux/fuzztapelinux", "github.com/goccy/linuxwasm2go").Output()
 }
 
 func ExampleFixture_ReplayManifest() {
@@ -50,6 +51,7 @@ func ExampleFixture_ReplayManifest() {
 func TestReplayManifest(t *testing.T) {
 	token := fuzztape.Machine[int]{Init: func(*fuzztape.T) int { return 0 }}.EncodeReplayToken("TestRead", nil)
 	modules := []byte(`{"Path":"github.com/tmc/fuzztape","Replace":{"Path":"/private/PRIVATE"}}
+	{"Path":"github.com/tmc/go-linux/fuzztapelinux","Version":"v0.1.0"}
 	{"Path":"github.com/tmc/go-linux","Version":"v1.2.3"}`)
 	f := &Fixture{config: linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: 1<<60 + 7}}}
 	cfg := linux.Config{
@@ -69,6 +71,7 @@ func TestReplayManifest(t *testing.T) {
 		bytes.Contains(data, []byte("PRIVATE")) ||
 		m.Program != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ||
 		m.Modules["github.com/tmc/go-linux"] != "v1.2.3" ||
+		m.Modules["github.com/tmc/go-linux/fuzztapelinux"] != "v0.1.0" ||
 		m.Modules["github.com/tmc/fuzztape"] != "local" {
 		t.Fatalf("unexpected manifest: %s", data)
 	}

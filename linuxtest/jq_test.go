@@ -19,8 +19,8 @@ import (
 
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/model"
-	linux "github.com/tmc/go-linux"
-	"github.com/tmc/go-linux/oci"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	"github.com/tmc/go-linux/fuzztapelinux/oci"
 )
 
 // The jq tests check a JSON normalizer written in Go against jq 1.7.1,

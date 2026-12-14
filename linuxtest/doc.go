@@ -1,6 +1,6 @@
 // Package linuxtest runs fuzztape property tests against programs in a
 // Linux machine of the test's own process, using
-// [github.com/tmc/go-linux].
+// [github.com/tmc/go-linux/fuzztapelinux].
 //
 // A [Fixture] boots and sets up a machine once and saves it; each test
 // case restores a fresh copy, so cases share no state:

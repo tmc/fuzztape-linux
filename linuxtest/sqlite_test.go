@@ -20,9 +20,9 @@ import (
 	"time"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
-	lnet "github.com/tmc/go-linux/net"
-	"github.com/tmc/go-linux/oci"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	lnet "github.com/tmc/go-linux/fuzztapelinux/net"
+	"github.com/tmc/go-linux/fuzztapelinux/oci"
 )
 
 // The sqlite tests pull alpine:3.21 and install sqlite from Alpine's

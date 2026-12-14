@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // kvScript is a log-structured key-value store in busybox sh. Every

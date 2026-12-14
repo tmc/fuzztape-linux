@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // A Node describes one machine to restore.

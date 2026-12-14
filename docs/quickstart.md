@@ -1,6 +1,6 @@
 ---
 title: Compare two guest commands
-description: Install v0.3.1 and check that echo and printf produce the same output from separate restores.
+description: Install v0.4.0 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -17,15 +17,15 @@ go mod init example.org/pair
 ## Install linuxtest
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.1
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
 ```
 
-Run `go get` before `go mod tidy` so Go selects
-`github.com/tmc/go-linux v0.1.2-fuzztape.1`. Asking for `go-linux@latest`
-directly selects an older stable tag that declares the upstream module path.
+The guest package is `github.com/tmc/go-linux/fuzztapelinux`.
+Its package name is still `linux`. If you have already copied the test
+below into your module, `go mod tidy` also installs both packages.
 No workspace or replacement directive is required.
 
-The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
+The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license) links a GPL-2.0-only
 Linux kernel into the test binary. This walkthrough runs the test locally.
 Review the fork’s license notes before distributing a compiled test
 from `go test -c` or another binary that includes the kernel.
@@ -40,7 +40,7 @@ package pair_test
 import (
 	"testing"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
 )
 
@@ -81,10 +81,22 @@ Both programs wrote `hello` followed by a newline and exited successfully.
 Try removing `\n` from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.
 
+## Upgrade from v0.3.x
+
+Existing imports of `github.com/tmc/go-linux` still work. For new code,
+use `github.com/tmc/go-linux/fuzztapelinux` and its `net` and `oci`
+subpackages. Their type aliases let you migrate one file at a time.
+
+```sh
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
+go mod tidy
+go test ./...
+```
+
 ## Upgrade from v0.2.0
 
 Change imports of `github.com/goccy/go-linux` and its subpackages to
-`github.com/tmc/go-linux` and the matching subpackages. Keep the `linux`
+`github.com/tmc/go-linux/fuzztapelinux` and the matching subpackages. Keep the `linux`
 alias. Go treats types from the two paths as distinct, so update code
 that passes a configuration, machine or result across package boundaries.
 
@@ -93,7 +105,7 @@ from your module root.
 
 ```sh
 go mod edit -dropreplace=github.com/goccy/go-linux
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.1
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
 go mod tidy
 go test ./...
 ```
@@ -119,7 +131,7 @@ fault and its repair. Its commands run from the repository root, outside
 the scratch module.
 
 ```sh
-git clone --branch v0.3.1 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.4.0 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```

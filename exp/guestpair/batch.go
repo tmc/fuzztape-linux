@@ -8,7 +8,7 @@ import (
 
 	"github.com/tmc/fuzztape-linux/exp/guestfs"
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // Pair holds two command lines and an optional prepared setup shared by

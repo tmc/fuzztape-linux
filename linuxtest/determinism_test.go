@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // detOps are what a guest program sees of its clock and its random

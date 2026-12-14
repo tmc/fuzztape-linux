@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func newPool(t testing.TB, n int) *Pool {

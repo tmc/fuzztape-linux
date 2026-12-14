@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func TestNetQueueUnit(t *testing.T) {

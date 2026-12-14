@@ -4,3 +4,5 @@ github.com/tmc/fuzztape v0.5.0 h1:J0SDZYkf3L5j9+HdErYzg3KMGJr0Kj7eAFtHuoIK1Hk=
 github.com/tmc/fuzztape v0.5.0/go.mod h1:i8o+3BDXoUcsYgH3S6pusI2HUcVFgVxwvERdCnFVHU4=
 github.com/tmc/go-linux v0.1.2-fuzztape.1 h1:QKa2Dz+aZgE2J6G0KiNNchtYWthJ5H/8HF/F5APzywQ=
 github.com/tmc/go-linux v0.1.2-fuzztape.1/go.mod h1:WYdcrQ1L9VHOiG0I77w6pctLEri2sjdgz256iill0N8=
+github.com/tmc/go-linux/fuzztapelinux v0.1.0 h1:toW6LuNVF3ah6u6VTCYZH2qdl5ink0SHN1sGCSqvr5I=
+github.com/tmc/go-linux/fuzztapelinux v0.1.0/go.mod h1:SuaKZ6oghYFKO3G9FJfGjg9W69D1iTqGI7K7o+YiDuU=

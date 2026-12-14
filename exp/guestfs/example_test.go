@@ -6,7 +6,7 @@ import (
 	"log"
 
 	"github.com/tmc/fuzztape-linux/exp/guestfs"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func Example() {

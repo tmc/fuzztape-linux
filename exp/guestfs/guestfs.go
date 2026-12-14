@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // File describes a regular file. Its parent must exist or

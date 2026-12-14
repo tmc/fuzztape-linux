@@ -7,7 +7,7 @@ import (
 	"sync"
 	"syscall"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // SectorSize is the guest block device sector size in bytes.

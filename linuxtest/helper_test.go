@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // childEnv names the test a child process of this test binary runs.

@@ -10,8 +10,8 @@ import (
 	"syscall"
 
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
-	"github.com/tmc/go-linux/net"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	"github.com/tmc/go-linux/fuzztapelinux/net"
 )
 
 // Each machine restored from a Fixture starts from the saved state, not

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"reflect"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // A Fixture is a machine booted and set up once, then saved, from which

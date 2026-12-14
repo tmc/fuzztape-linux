@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // Install the input after boot. An image may populate /etc/hosts at startup.

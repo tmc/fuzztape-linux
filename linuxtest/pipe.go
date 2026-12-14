@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // A Pipe is a program kept running in a machine that answers requests

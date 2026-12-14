@@ -7,7 +7,7 @@ import (
 
 	"github.com/tmc/fuzztape-linux/exp/fixturepool"
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func ExamplePool_Run() {

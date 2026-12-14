@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // walScript is a key-value store that appends records to a log on a

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // Identity identifies a guest user and primary group.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 var (

@@ -11,7 +11,7 @@ import (
 	"github.com/tmc/fuzztape-linux/exp/guestfs"
 	"github.com/tmc/fuzztape-linux/exp/guestpair"
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func TestInvalid(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/tmc/fuzztape-linux/exp/guestfs"
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // Timing records elapsed host time for one command. Setup includes

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/tmc/fuzztape-linux/linuxtest"
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 func TestTree(t *testing.T) {

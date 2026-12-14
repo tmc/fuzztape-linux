@@ -14,13 +14,17 @@ test -s "$tmp/pair_test.go"
 pkg=$(awk '$1=="go" && $2=="get" {print $3; exit}' "$doc")
 test "${pkg%@*}" = github.com/tmc/fuzztape-linux/linuxtest
 
-if [ "$#" = 0 ]; then set -- release checkout upgrade; fi
+if [ "$#" = 0 ]; then set -- release tidy checkout upgrade upgrade03; fi
 for source do
     mkdir "$tmp/$source"
     cd "$tmp/$source"
     go mod init example.org/pair
     case "$source" in
         release) go get "$pkg" ;;
+        tidy)
+            cp ../pair_test.go .
+            go mod tidy
+            test "$(go list -m -f '{{.Version}}' github.com/tmc/fuzztape-linux)" = "${pkg#*@}" ;;
         checkout)
             go mod edit -replace="github.com/tmc/fuzztape-linux=$root"
             go get "${pkg%@*}@v0.0.0" ;;
@@ -29,17 +33,25 @@ for source do
             old=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
             go mod edit -replace="github.com/goccy/go-linux=$old"
             go get "${pkg%@*}@v0.2.0"
-            sed 's|github.com/tmc/go-linux|github.com/goccy/go-linux|g' ../pair_test.go > pair_test.go
+            sed 's|github.com/tmc/go-linux/fuzztapelinux|github.com/goccy/go-linux|g' ../pair_test.go > pair_test.go
             go test -mod=readonly -count=1 -run '^TestPair$'
             cp ../pair_test.go .
             go mod edit -dropreplace=github.com/goccy/go-linux
             go get "$pkg"
             go mod tidy ;;
-        *) echo "expected release, checkout or upgrade" >&2; exit 2 ;;
+        upgrade03)
+            go get "${pkg%@*}@v0.3.1"
+            sed 's|github.com/tmc/go-linux/fuzztapelinux|github.com/tmc/go-linux|g' ../pair_test.go > pair_test.go
+            go get "$pkg"
+            go mod tidy
+            go test -mod=readonly -count=1 -run '^TestPair$' ;;
+        *) echo "expected release, tidy, checkout, upgrade or upgrade03" >&2; exit 2 ;;
     esac
     cp ../pair_test.go .
+    go mod tidy
     go list -m -f '{{.Path}}{{if .Replace}} replaced{{end}}' all > modules
     grep -Fxq 'github.com/tmc/go-linux' modules
+    grep -Fxq 'github.com/tmc/go-linux/fuzztapelinux' modules
     if [ "$source" != checkout ] && grep -q ' replaced$' modules; then
         echo "consumer has a replacement" >&2
         exit 1

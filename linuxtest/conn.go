@@ -7,8 +7,8 @@ import (
 	"sync"
 
 	"github.com/tmc/fuzztape/faults"
-	linux "github.com/tmc/go-linux"
-	"github.com/tmc/go-linux/net"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
+	"github.com/tmc/go-linux/fuzztapelinux/net"
 )
 
 // A Conn is the host's end of one guest connection, with the faults of

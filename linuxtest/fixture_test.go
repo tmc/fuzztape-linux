@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	linux "github.com/tmc/go-linux"
+	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 // BenchmarkFixtureRestore measures a test case's machine: restore, run
