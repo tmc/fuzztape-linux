@@ -5,7 +5,7 @@
 ## Overview
 
 - [Test Linux programs from Go](index.html): Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
-- [Compare two guest commands](docs/quickstart.html): Install v0.2.0 and check that echo and printf produce the same output from separate restores.
+- [Compare two guest commands](docs/quickstart.html): Install v0.4.1 and check that echo and printf produce the same output from separate restores.
 - [How fuzztape-linux works](docs/how-it-works.html): In-process Linux execution, copy-on-write snapshot restores, deterministic guest scheduling, and where faults attach.
 
 ## Test patterns

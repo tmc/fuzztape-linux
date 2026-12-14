@@ -1,6 +1,6 @@
 ---
 title: Compare two guest commands
-description: Install v0.2.0 and check that echo and printf produce the same output from separate restores.
+description: Install v0.4.1 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -11,23 +11,20 @@ description: Install v0.2.0 and check that echo and printf produce the same outp
 ```sh
 demo=$(mktemp -d)
 cd "$demo"
-export GOWORK=off
 go mod init example.org/pair
 ```
 
-## Add the module and `go-linux` fork
-
-Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`.
+## Install linuxtest
 
 ```sh
-fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-go mod edit -replace="github.com/goccy/go-linux=$fork"
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.2.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 ```
 
-When upgrading, match the fork revision in the new release’s `go.mod`.
+The example uses only `linuxtest` and the standard library. You can also
+save the test first and run `go mod tidy` instead of `go get`.
+No workspace or replacement directive is required.
 
-The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
+The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license) links a GPL-2.0-only
 Linux kernel into the test binary. This walkthrough runs the test locally.
 Review the fork’s license notes before distributing a compiled test
 from `go test -c` or another binary that includes the kernel.
@@ -42,18 +39,17 @@ package pair_test
 import (
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
 )
 
 func TestPair(t *testing.T) {
-	f, err := linuxtest.NewFixture(t.Context(), linux.Config{}, nil)
+	f, err := linuxtest.NewFixture(t.Context(), linuxtest.Config{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
 
-	got, err := f.RunPair(t.Context(), linux.Config{},
+	got, err := f.RunPair(t.Context(), linuxtest.Config{},
 		[]string{"echo", "hello"},
 		[]string{"printf", "hello\n"},
 	)
@@ -65,6 +61,9 @@ func TestPair(t *testing.T) {
 	}
 }
 ```
+
+The zero value of [Config](api-reference.md#config) boots the built-in
+guest. Each command runs on a separate restore.
 
 Run just this test.
 
@@ -83,41 +82,64 @@ Both programs wrote `hello` followed by a newline and exited successfully.
 Try removing `\n` from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.
 
-## Check a development checkout
+## Upgrade from v0.3.x
 
-The development checkout builds directly from its `go.mod`. From the
-repository root, run `go test ./...`. No `go.work` or sibling repositories
-are required.
-
-When testing the checkout from a separate consumer module, replace the
-release instructions above with these commands. Set `checkout` to the
-absolute path of the fuzztape-linux checkout.
+Existing imports of `github.com/tmc/go-linux` still work. For new code,
+use `github.com/tmc/go-linux/fuzztapelinux` and its `net` and `oci`
+subpackages. Their type aliases let you migrate one file at a time.
 
 ```sh
-go mod edit -replace="github.com/tmc/fuzztape-linux=$checkout"
-fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-go mod edit -replace="github.com/goccy/go-linux=$fork"
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.0.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go mod tidy
+go test ./...
 ```
 
-When upgrading from v0.1.0, update the fork replacement as well.
-For callers that set `linux.CPUConfig.JIT`, use `linux.RegionJIT` in
-place of `true` and `linux.NoJIT` in place of `false`. The zero value
-still selects the interpreter. Numeric user and group IDs now work
-without an account database.
+## Upgrade from v0.2.0
 
-Run `scripts/check-consumer.sh` from the repository root to test both
-recipes in independent temporary modules. The script disables workspace
-overrides and removes both modules on exit.
+Change imports of `github.com/goccy/go-linux` and its subpackages to
+`github.com/tmc/go-linux/fuzztapelinux` and the matching subpackages. Keep the `linux`
+alias. Go treats types from the two paths as distinct, so update code
+that passes a configuration, machine or result across package boundaries.
+
+If you added the old replacement for fuzztape-linux, remove it and upgrade
+from your module root.
+
+```sh
+go mod edit -dropreplace=github.com/goccy/go-linux
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go mod tidy
+go test ./...
+```
+
+Check any other dependencies that still need the original import path
+before removing a shared replacement. Let fuzztape-linux select its
+go-linux revision. Older tags on the fork use the upstream module path.
+
+When upgrading from v0.1.0, change `linux.CPUConfig.JIT` from `true`
+to `linux.RegionJIT` or from `false` to `linux.NoJIT`. The zero value
+still selects the interpreter.
+
+## Check a development checkout
+
+Run `go test ./...` from the repository root.
+Run `scripts/check-consumer.sh` to test the pinned release, fresh installs,
+upgrades and local checkout in independent temporary modules.
+
+When updating the fork, push only the intended branch and tag. Avoid
+`git push --tags` and mirror pushes. Use `vX.Y.Z-fuzztape.N` for the
+guest implementation and `fuzztapelinux/vX.Y.Z` for the alias module.
+Run `sh scripts/check-guest-tags.sh` to check the public root tags.
+A newer upstream tag can cause `go get -u` to select a release that
+declares a different module path.
 
 ## Try a failing implementation
 
 The [log recovery walkthrough](examples/wal-recovery.md) checks a deliberate
 fault and its repair. Its commands run from the repository root, outside
-the scratch module. Use a fresh shell or run `unset GOWORK` first.
+the scratch module.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.4.1 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```

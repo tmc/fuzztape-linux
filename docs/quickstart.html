@@ -8,10 +8,10 @@
     <title>Compare two guest commands</title>
     
 <link rel="icon" href="../favicon.svg">
-<meta name="description" content="Install v0.2.0 and check that echo and printf produce the same output from separate restores.">
+<meta name="description" content="Install v0.4.1 and check that echo and printf produce the same output from separate restores.">
 
 <meta property="og:title" content="Compare two guest commands">
-<meta property="og:description" content="Install v0.2.0 and check that echo and printf produce the same output from separate restores.">
+<meta property="og:description" content="Install v0.4.1 and check that echo and printf produce the same output from separate restores.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="fuzztape-linux">
 
@@ -1000,14 +1000,14 @@
   --accent-hover: #1238C4;
   --accent-soft: rgba(24, 69, 235, 0.09);
   --accent-line: rgba(24, 69, 235, 0.35);
-  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjYiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCAzNjYgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNzggNCkgc2NhbGUoMSAuOTQpIj48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01IDUwVjIzSDBWMTRINVYxM1E1IDAgMjAgMEgyOFY5SDIyUTE2IDkgMTYgMTRIMjdWMjNIMTZWNTBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDY5IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMzNWMjJMMTUgNDFIMzNWNTBIMFY0MkwxOCAyM0gwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE0MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNiA0SDE3VjE0SDI2VjIzSDE3VjM2UTE3IDQxIDIyIDQxSDI2VjUwSDE5UTYgNTAgNiAzOFYyM0gwVjE0SDZaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTY4IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yIDI2UTMgMTMgMjAgMTNRMzYgMTMgMzYgMjhWNTBIMjVWNDZRMjEgNTEgMTMgNTFRMCA1MSAwIDQwUTAgMzAgMTMgMjlMMjUgMjhRMjUgMjEgMTkgMjFRMTMgMjEgMTMgMjZaTTI1IDM1TDE3IDM2UTExIDM2IDExIDQwUTExIDQzIDE2IDQzUTI1IDQzIDI1IDM1WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIwOSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgxMVYxOFExNSAxMyAyMiAxM0M0NCAxMyA0NCA1MSAyMyA1MVExNSA1MSAxMSA0NlY2M0gwWk0xOSAyMkM4IDIyIDggNDIgMTkgNDJDMzAgNDIgMzAgMjIgMTkgMjJaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjUwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zNyAzNUgxMVExMiA0MyAyMCA0M1EyNCA0MyAyNiAzOUgzN1EzNCA1MSAxOSA1MUMtNiA1MSAtNyAxMyAxOSAxM1EzOCAxMyAzNyAzNVpNMTEgMjhIMjZDMjUgMTkgMTMgMTkgMTEgMjhaIi8+PC9nPjwvc3ZnPgo=");
+  --ft-signature: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA1NjQgNjQiIGZpbGw9IiMxODQ1RUIiIGFyaWEtaGlkZGVuPSJ0cnVlIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik00IDYwTDEyIDM0SDRMOCAyMkgxNkwxNyAxOFEyMSA0IDM2IDRINjRMNTkgMThIMzhRMzQgMTggMzMgMjJINTNMNDkgMzRIMjlMMjEgNjBaTTMyIDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwTTQ0IDExYTMuNSAzLjUgMCAxIDAgNyAwYTMuNSAzLjUgMCAxIDAtNyAwIi8+PHBhdGggZmlsbD0iI0ZGNTcxRCIgZD0iTTM0IDE2SDQ5TDQxIDI1WiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc4IDQpIHNjYWxlKDEgLjk0KSI+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNSA1MFYyM0gwVjE0SDVWMTNRNSAwIDIwIDBIMjhWOUgyMlExNiA5IDE2IDE0SDI3VjIzSDE2VjUwWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMwIDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDExVjM1UTExIDQyIDE3IDQyUTI0IDQyIDI0IDMzVjE0SDM1VjUwSDI0VjQ2UTIwIDUxIDEzIDUxUTAgNTEgMCAzN1oiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2OSAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMCAxNEgzM1YyMkwxNSA0MUgzM1Y1MEgwVjQyTDE4IDIzSDBaIi8+PHBhdGggdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTA1IDApIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0wIDE0SDMzVjIyTDE1IDQxSDMzVjUwSDBWNDJMMTggMjNIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNDAgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTYgNEgxN1YxNEgyNlYyM0gxN1YzNlExNyA0MSAyMiA0MUgyNlY1MEgxOVE2IDUwIDYgMzhWMjNIMFYxNEg2WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE2OCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMiAyNlEzIDEzIDIwIDEzUTM2IDEzIDM2IDI4VjUwSDI1VjQ2UTIxIDUxIDEzIDUxUTAgNTEgMCA0MFEwIDMwIDEzIDI5TDI1IDI4UTI1IDIxIDE5IDIxUTEzIDIxIDEzIDI2Wk0yNSAzNUwxNyAzNlExMSAzNiAxMSA0MFExMSA0MyAxNiA0M1EyNSA0MyAyNSAzNVoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMDkgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMThRMTUgMTMgMjMgMTNDNDQgMTMgNDQgNTEgMjMgNTFRMTUgNTEgMTEgNDZWNjNIMFpNMTkgMjJDOCAyMiA4IDQyIDE5IDQyQzMwIDQyIDMwIDIyIDE5IDIyWiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1MCAwKSIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzcgMzVIMTFRMTIgNDMgMjAgNDNRMjQgNDMgMjYgMzlIMzdRMzQgNTEgMTkgNTFDLTYgNTEgLTcgMTMgMTkgMTNRMzggMTMgMzcgMzVaTTExIDI4SDI2QzI1IDE5IDEzIDE5IDExIDI4WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI5NSAwKSIgZD0iTTAgMjhIMjBWMzdIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMjMgMCkiIGQ9Ik0wIDBIMTFWNTBIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNDMgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWNTBIMFpNMCAwSDExVjlIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzNjMgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMThRMTUgMTMgMjIgMTNRMzUgMTMgMzUgMjdWNTBIMjRWMjlRMjQgMjIgMTggMjJRMTEgMjIgMTEgMzFWNTBIMFoiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSg0MDUgMCkiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTAgMTRIMTFWMzVRMTEgNDIgMTcgNDJRMjQgNDIgMjQgMzNWMTRIMzVWNTBIMjRWNDZRMjAgNTEgMTMgNTFRMCA1MSAwIDM3WiIvPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ0NiAwKSIgZD0iTTAgMTRIMTJMMTggMjVMMjQgMTRIMzZMMjQgMzJMMzYgNTBIMjRMMTggMzlMMTIgNTBIMEwxMiAzMloiLz48L2c+PC9zdmc+Cg==");
 }
 
 .top-nav-title,
 .sidebar-header h1 {
   display: block !important;
-  width: 160px !important;
-  height: 28px !important;
+  width: 204px !important;
+  height: 24px !important;
   overflow: hidden;
   color: transparent !important;
   font-size: 0 !important;
@@ -1015,8 +1015,8 @@
 }
 
 .sidebar-header h1 {
-  width: 174px !important;
-  height: 31px !important;
+  width: 224px !important;
+  height: 26px !important;
   margin: 0 !important;
 }
 
@@ -2301,7 +2301,7 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 
             
 <h1 id="compare-two-guest-commands">Compare two guest commands</h1>
-<p>Install v0.2.0 and check that echo and printf produce the same output from separate restores.</p>
+<p>Install v0.4.1 and check that echo and printf produce the same output from separate restores.</p>
 <h2 id="create-a-scratch-module">Create a scratch module</h2>
 <ul>
 <li><strong>Go 1.26 or later</strong></li>
@@ -2311,19 +2311,17 @@ main.main-content img[src$="linux-beak.svg"] { width: 3rem; height: 3rem; }
 <span class="md-code-lang" aria-hidden="true">Shell</span>
 <pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">demo</span><span class="o">=</span><span class="k">$(</span>mktemp -d<span class="k">)</span>
 </span></span><span class="line"><span class="cl"><span class="nb">cd</span> <span class="s2">&#34;</span><span class="nv">$demo</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl"><span class="nb">export</span> <span class="nv">GOWORK</span><span class="o">=</span>off
 </span></span><span class="line"><span class="cl">go mod init example.org/pair
 </span></span></code></pre></div>
-<h2 id="add-the-module-and-go-linux-fork">Add the module and <code>go-linux</code> fork</h2>
-<p>Go ignores <code>replace</code> directives inside dependencies, so add the <code>go-linux</code> fork replacement in your own <code>go.mod</code>.</p>
+<h2 id="install-linuxtest">Install linuxtest</h2>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl"><span class="nv">fork</span><span class="o">=</span>github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-</span></span><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/goccy/go-linux=</span><span class="nv">$fork</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.2.0
+<pre class="chroma"><code><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 </span></span></code></pre></div>
-<p>When upgrading, match the fork revision in the new release’s <code>go.mod</code>.</p>
-<p>The <a href="https://github.com/tmc/go-linux">go-linux fork</a> links a GPL-2.0-only
+<p>The example uses only <code>linuxtest</code> and the standard library. You can also
+save the test first and run <code>go mod tidy</code> instead of <code>go get</code>.
+No workspace or replacement directive is required.</p>
+<p>The <a href="https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license">go-linux fork</a> links a GPL-2.0-only
 Linux kernel into the test binary. This walkthrough runs the test locally.
 Review the fork’s license notes before distributing a compiled test
 from <code>go test -c</code> or another binary that includes the kernel.</p>
@@ -2336,18 +2334,17 @@ from <code>go test -c</code> or another binary that includes the kernel.</p>
 </span></span></span><span class="line"><span class="cl"><span class="kn">import</span><span class="w"> </span><span class="p">(</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;testing&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">linux</span><span class="w"> </span><span class="s">&#34;github.com/goccy/go-linux&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="s">&#34;github.com/tmc/fuzztape-linux/linuxtest&#34;</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="p">)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="kd">func</span><span class="w"> </span><span class="nf">TestPair</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="o">*</span><span class="nx">testing</span><span class="p">.</span><span class="nx">T</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">f</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">linuxtest</span><span class="p">.</span><span class="nf">NewFixture</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nf">Context</span><span class="p">(),</span><span class="w"> </span><span class="nx">linux</span><span class="p">.</span><span class="nx">Config</span><span class="p">{},</span><span class="w"> </span><span class="kc">nil</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">f</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">linuxtest</span><span class="p">.</span><span class="nf">NewFixture</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nf">Context</span><span class="p">(),</span><span class="w"> </span><span class="nx">linuxtest</span><span class="p">.</span><span class="nx">Config</span><span class="p">{},</span><span class="w"> </span><span class="kc">nil</span><span class="p">)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="nx">t</span><span class="p">.</span><span class="nf">Fatal</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="k">defer</span><span class="w"> </span><span class="nx">f</span><span class="p">.</span><span class="nf">Close</span><span class="p">()</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">got</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">f</span><span class="p">.</span><span class="nf">RunPair</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nf">Context</span><span class="p">(),</span><span class="w"> </span><span class="nx">linux</span><span class="p">.</span><span class="nx">Config</span><span class="p">{},</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="nx">got</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">f</span><span class="p">.</span><span class="nf">RunPair</span><span class="p">(</span><span class="nx">t</span><span class="p">.</span><span class="nf">Context</span><span class="p">(),</span><span class="w"> </span><span class="nx">linuxtest</span><span class="p">.</span><span class="nx">Config</span><span class="p">{},</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;echo&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;hello&#34;</span><span class="p">},</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">		</span><span class="p">[]</span><span class="kt">string</span><span class="p">{</span><span class="s">&#34;printf&#34;</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;hello\n&#34;</span><span class="p">},</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">)</span><span class="w">
@@ -2359,6 +2356,8 @@ from <code>go test -c</code> or another binary that includes the kernel.</p>
 </span></span></span><span class="line"><span class="cl"><span class="w">	</span><span class="p">}</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
 </span></span></span></code></pre></div>
+<p>The zero value of <a href="api-reference.html#config">Config</a> boots the built-in
+guest. Each command runs on a separate restore.</p>
 <p>Run just this test.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
@@ -2372,35 +2371,53 @@ from <code>go test -c</code> or another binary that includes the kernel.</p>
 <p>Both programs wrote <code>hello</code> followed by a newline and exited successfully.
 Try removing <code>\n</code> from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.</p>
-<h2 id="check-a-development-checkout">Check a development checkout</h2>
-<p>The development checkout builds directly from its <code>go.mod</code>. From the
-repository root, run <code>go test ./...</code>. No <code>go.work</code> or sibling repositories
-are required.</p>
-<p>When testing the checkout from a separate consumer module, replace the
-release instructions above with these commands. Set <code>checkout</code> to the
-absolute path of the fuzztape-linux checkout.</p>
+<h2 id="upgrade-from-v0-3-x">Upgrade from v0.3.x</h2>
+<p>Existing imports of <code>github.com/tmc/go-linux</code> still work. For new code,
+use <code>github.com/tmc/go-linux/fuzztapelinux</code> and its <code>net</code> and <code>oci</code>
+subpackages. Their type aliases let you migrate one file at a time.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/tmc/fuzztape-linux=</span><span class="nv">$checkout</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl"><span class="nv">fork</span><span class="o">=</span>github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-</span></span><span class="line"><span class="cl">go mod edit -replace<span class="o">=</span><span class="s2">&#34;github.com/goccy/go-linux=</span><span class="nv">$fork</span><span class="s2">&#34;</span>
-</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.0.0
+<pre class="chroma"><code><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+</span></span><span class="line"><span class="cl">go mod tidy
+</span></span><span class="line"><span class="cl">go <span class="nb">test</span> ./...
 </span></span></code></pre></div>
-<p>When upgrading from v0.1.0, update the fork replacement as well.
-For callers that set <code>linux.CPUConfig.JIT</code>, use <code>linux.RegionJIT</code> in
-place of <code>true</code> and <code>linux.NoJIT</code> in place of <code>false</code>. The zero value
-still selects the interpreter. Numeric user and group IDs now work
-without an account database.</p>
-<p>Run <code>scripts/check-consumer.sh</code> from the repository root to test both
-recipes in independent temporary modules. The script disables workspace
-overrides and removes both modules on exit.</p>
+<h2 id="upgrade-from-v0-2-0">Upgrade from v0.2.0</h2>
+<p>Change imports of <code>github.com/goccy/go-linux</code> and its subpackages to
+<code>github.com/tmc/go-linux/fuzztapelinux</code> and the matching subpackages. Keep the <code>linux</code>
+alias. Go treats types from the two paths as distinct, so update code
+that passes a configuration, machine or result across package boundaries.</p>
+<p>If you added the old replacement for fuzztape-linux, remove it and upgrade
+from your module root.</p>
+<div class="md-code" data-language="Shell">
+<span class="md-code-lang" aria-hidden="true">Shell</span>
+<pre class="chroma"><code><span class="line"><span class="cl">go mod edit -dropreplace<span class="o">=</span>github.com/goccy/go-linux
+</span></span><span class="line"><span class="cl">go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+</span></span><span class="line"><span class="cl">go mod tidy
+</span></span><span class="line"><span class="cl">go <span class="nb">test</span> ./...
+</span></span></code></pre></div>
+<p>Check any other dependencies that still need the original import path
+before removing a shared replacement. Let fuzztape-linux select its
+go-linux revision. Older tags on the fork use the upstream module path.</p>
+<p>When upgrading from v0.1.0, change <code>linux.CPUConfig.JIT</code> from <code>true</code>
+to <code>linux.RegionJIT</code> or from <code>false</code> to <code>linux.NoJIT</code>. The zero value
+still selects the interpreter.</p>
+<h2 id="check-a-development-checkout">Check a development checkout</h2>
+<p>Run <code>go test ./...</code> from the repository root.
+Run <code>scripts/check-consumer.sh</code> to test the pinned release, fresh installs,
+upgrades and local checkout in independent temporary modules.</p>
+<p>When updating the fork, push only the intended branch and tag. Avoid
+<code>git push --tags</code> and mirror pushes. Use <code>vX.Y.Z-fuzztape.N</code> for the
+guest implementation and <code>fuzztapelinux/vX.Y.Z</code> for the alias module.
+Run <code>sh scripts/check-guest-tags.sh</code> to check the public root tags.
+A newer upstream tag can cause <code>go get -u</code> to select a release that
+declares a different module path.</p>
 <h2 id="try-a-failing-implementation">Try a failing implementation</h2>
 <p>The <a href="examples/wal-recovery.html">log recovery walkthrough</a> checks a deliberate
 fault and its repair. Its commands run from the repository root, outside
-the scratch module. Use a fresh shell or run <code>unset GOWORK</code> first.</p>
+the scratch module.</p>
 <div class="md-code" data-language="Shell">
 <span class="md-code-lang" aria-hidden="true">Shell</span>
-<pre class="chroma"><code><span class="line"><span class="cl">git clone --branch v0.2.0 https://github.com/tmc/fuzztape-linux.git
+<pre class="chroma"><code><span class="line"><span class="cl">git clone --branch v0.4.1 https://github.com/tmc/fuzztape-linux.git
 </span></span><span class="line"><span class="cl"><span class="nb">cd</span> fuzztape-linux
 </span></span><span class="line"><span class="cl">go <span class="nb">test</span> -count<span class="o">=</span><span class="m">1</span> -v ./linuxtest -run <span class="s1">&#39;^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$&#39;</span>
 </span></span></code></pre></div>

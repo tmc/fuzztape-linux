@@ -5,7 +5,7 @@ title: Test Linux programs from Go
 description: Boot a Linux guest once, restore it for each case and see how a program handles a torn write or a delayed reply.
 ---
 
-![fuzztape-linux](docs/assets/brand/linux-beak.svg)
+![fuzztape-linux](docs/assets/brand/signature-linux-cobalt.svg)
 
 What happens if a program reads half a record after a restart?
 With `linuxtest`, a Go test runs the program in a Linux machine inside
@@ -38,11 +38,18 @@ test distinguishes a lost write from a partially applied one.
 
 ## Before you start
 
-Version v0.2.0 requires Go 1.26 or later on macOS or Linux. You can run
-the built-in guest without root, Docker or KVM. See the
-[installation instructions](docs/quickstart.md) for the required module replacement.
+Version v0.4.1 requires Go 1.26 or later on macOS or Linux. You can run
+the built-in guest without root, Docker or KVM. From a Go module, run
 
-This module's code is MIT licensed. The [go-linux fork](https://github.com/tmc/go-linux)
+```sh
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+```
+
+The [quickstart](docs/quickstart.md) includes a runnable test and
+[upgrade instructions](docs/quickstart.md#upgrade-from-v0-3-x).
+Start with `linuxtest.Config{}` for the built-in guest.
+
+This module's code is MIT licensed. The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license)
 links a GPL-2.0-only Linux kernel into the test binary. Review its license
 notes before distributing compiled tests.
 
@@ -53,7 +60,7 @@ notes before distributing compiled tests.
 
 ---
 title: Compare two guest commands
-description: Install v0.2.0 and check that echo and printf produce the same output from separate restores.
+description: Install v0.4.1 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -64,23 +71,20 @@ description: Install v0.2.0 and check that echo and printf produce the same outp
 ```sh
 demo=$(mktemp -d)
 cd "$demo"
-export GOWORK=off
 go mod init example.org/pair
 ```
 
-## Add the module and `go-linux` fork
-
-Go ignores `replace` directives inside dependencies, so add the `go-linux` fork replacement in your own `go.mod`.
+## Install linuxtest
 
 ```sh
-fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-go mod edit -replace="github.com/goccy/go-linux=$fork"
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.2.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 ```
 
-When upgrading, match the fork revision in the new release’s `go.mod`.
+The example uses only `linuxtest` and the standard library. You can also
+save the test first and run `go mod tidy` instead of `go get`.
+No workspace or replacement directive is required.
 
-The [go-linux fork](https://github.com/tmc/go-linux) links a GPL-2.0-only
+The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license) links a GPL-2.0-only
 Linux kernel into the test binary. This walkthrough runs the test locally.
 Review the fork’s license notes before distributing a compiled test
 from `go test -c` or another binary that includes the kernel.
@@ -95,18 +99,17 @@ package pair_test
 import (
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
 )
 
 func TestPair(t *testing.T) {
-	f, err := linuxtest.NewFixture(t.Context(), linux.Config{}, nil)
+	f, err := linuxtest.NewFixture(t.Context(), linuxtest.Config{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
 
-	got, err := f.RunPair(t.Context(), linux.Config{},
+	got, err := f.RunPair(t.Context(), linuxtest.Config{},
 		[]string{"echo", "hello"},
 		[]string{"printf", "hello\n"},
 	)
@@ -118,6 +121,9 @@ func TestPair(t *testing.T) {
 	}
 }
 ```
+
+The zero value of [Config](api-reference.md#config) boots the built-in
+guest. Each command runs on a separate restore.
 
 Run just this test.
 
@@ -136,41 +142,64 @@ Both programs wrote `hello` followed by a newline and exited successfully.
 Try removing `\n` from the format string. The test should fail even
 though both commands exit successfully. Restore it and rerun the test.
 
-## Check a development checkout
+## Upgrade from v0.3.x
 
-The development checkout builds directly from its `go.mod`. From the
-repository root, run `go test ./...`. No `go.work` or sibling repositories
-are required.
-
-When testing the checkout from a separate consumer module, replace the
-release instructions above with these commands. Set `checkout` to the
-absolute path of the fuzztape-linux checkout.
+Existing imports of `github.com/tmc/go-linux` still work. For new code,
+use `github.com/tmc/go-linux/fuzztapelinux` and its `net` and `oci`
+subpackages. Their type aliases let you migrate one file at a time.
 
 ```sh
-go mod edit -replace="github.com/tmc/fuzztape-linux=$checkout"
-fork=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
-go mod edit -replace="github.com/goccy/go-linux=$fork"
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.0.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go mod tidy
+go test ./...
 ```
 
-When upgrading from v0.1.0, update the fork replacement as well.
-For callers that set `linux.CPUConfig.JIT`, use `linux.RegionJIT` in
-place of `true` and `linux.NoJIT` in place of `false`. The zero value
-still selects the interpreter. Numeric user and group IDs now work
-without an account database.
+## Upgrade from v0.2.0
 
-Run `scripts/check-consumer.sh` from the repository root to test both
-recipes in independent temporary modules. The script disables workspace
-overrides and removes both modules on exit.
+Change imports of `github.com/goccy/go-linux` and its subpackages to
+`github.com/tmc/go-linux/fuzztapelinux` and the matching subpackages. Keep the `linux`
+alias. Go treats types from the two paths as distinct, so update code
+that passes a configuration, machine or result across package boundaries.
+
+If you added the old replacement for fuzztape-linux, remove it and upgrade
+from your module root.
+
+```sh
+go mod edit -dropreplace=github.com/goccy/go-linux
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go mod tidy
+go test ./...
+```
+
+Check any other dependencies that still need the original import path
+before removing a shared replacement. Let fuzztape-linux select its
+go-linux revision. Older tags on the fork use the upstream module path.
+
+When upgrading from v0.1.0, change `linux.CPUConfig.JIT` from `true`
+to `linux.RegionJIT` or from `false` to `linux.NoJIT`. The zero value
+still selects the interpreter.
+
+## Check a development checkout
+
+Run `go test ./...` from the repository root.
+Run `scripts/check-consumer.sh` to test the pinned release, fresh installs,
+upgrades and local checkout in independent temporary modules.
+
+When updating the fork, push only the intended branch and tag. Avoid
+`git push --tags` and mirror pushes. Use `vX.Y.Z-fuzztape.N` for the
+guest implementation and `fuzztapelinux/vX.Y.Z` for the alias module.
+Run `sh scripts/check-guest-tags.sh` to check the public root tags.
+A newer upstream tag can cause `go get -u` to select a release that
+declares a different module path.
 
 ## Try a failing implementation
 
 The [log recovery walkthrough](examples/wal-recovery.md) checks a deliberate
 fault and its repair. Its commands run from the repository root, outside
-the scratch module. Use a fresh shell or run `unset GOWORK` first.
+the scratch module.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.4.1 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```
@@ -722,18 +751,42 @@ Import `github.com/tmc/fuzztape-linux/linuxtest`. Start with `NewFixture` and
 `RunPair` in the [quickstart](quickstart.md). For all declarations, run
 `go doc -all github.com/tmc/fuzztape-linux/linuxtest`.
 
+## `Config`
+
+Use `linuxtest.Config{}` for the built-in guest. For a custom setup, import
+`github.com/tmc/go-linux/fuzztapelinux` as `linux`. The two packages use
+the same configuration type.
+
+```go
+type Config = linux.Config
+```
+
+The guest package aliases the types in the underlying fork. See the
+[configuration fields](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Config),
+[machine methods](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Machine),
+[command results](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Result),
+[network policies](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1/net)
+and [OCI images](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1/oci).
+To inspect the implementation selected by your module, run the following
+after installing `linuxtest`.
+
+```sh
+go doc github.com/tmc/go-linux.Config
+go doc github.com/tmc/go-linux.Machine.Close
+```
+
 ## `Fixture`
 
 Boots and sets up a Linux machine once, snapshots it, and restores isolated copy-on-write machines per test case. Safe for concurrent use. Call `Close` when done. External mounts can carry state between restores.
 
 ```go
-func NewFixture(ctx context.Context, config linux.Config,
+func NewFixture(ctx context.Context, config Config,
     setup func(context.Context, *linux.Machine) error) (*Fixture, error)
-func (f *Fixture) Init(t TB, config linux.Config) *linux.Machine
-func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error)
-func (f *Fixture) RunPair(ctx context.Context, config linux.Config,
+func (f *Fixture) Init(t TB, config Config) *linux.Machine
+func (f *Fixture) Restore(config Config) (*linux.Machine, error)
+func (f *Fixture) RunPair(ctx context.Context, config Config,
     left, right []string) ([2]linux.Result, error)
-func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe
+func (f *Fixture) Pipe(t TB, config Config, args ...string) *Pipe
 func (f *Fixture) Snapshot() *linux.Snapshot
 func (f *Fixture) Close() error
 ```
@@ -813,7 +866,8 @@ func (p *Pipe) Starts() int
 
 ```go
 func ExportTxtar(spec TxtarSpec) ([]byte, error)
-func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error
+func ReplayTxtar(ctx context.Context, fix *Fixture, config Config,
+    archive []byte) error
 ```
 
 ## Replay manifests
@@ -821,7 +875,7 @@ func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive
 Added in v0.2.0.
 
 ```go
-func (f *Fixture) ReplayManifest(token string, config linux.Config,
+func (f *Fixture) ReplayManifest(token string, config Config,
     program, modules []byte) ([]byte, error)
 ```
 
@@ -831,7 +885,7 @@ command in the same module and workspace used to build the test.
 
 ```sh
 go list -m -json github.com/tmc/fuzztape-linux github.com/tmc/fuzztape \
-  github.com/goccy/go-linux github.com/goccy/linuxwasm2go
+  github.com/tmc/go-linux github.com/tmc/go-linux/fuzztapelinux github.com/goccy/linuxwasm2go
 ```
 
 The JSON manifest carries the tape inside the token, the guest program's
@@ -845,7 +899,7 @@ and shell commands alongside the manifest.
 ### Record both sides of a comparison
 
 ```go
-func (f *Fixture) PairReplayManifest(token string, config linux.Config,
+func (f *Fixture) PairReplayManifest(token string, config Config,
     programs [2][]byte, fixture [32]byte, modules []byte) ([]byte, error)
 ```
 
