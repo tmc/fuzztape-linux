@@ -1,8 +1,12 @@
 package linuxtest
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -30,13 +34,21 @@ var walRecover = map[bool]string{
 
 var walFixtures = map[bool]*Fixture{}
 
+func walProgram(buggy bool) string {
+	return strings.Replace(walScript, "RECOVER", walRecover[buggy], 1)
+}
+
+func walConfig(fsys *FS) linux.Config {
+	return linux.Config{Mounts: []linux.Mount{{Path: "/data", FS: fsys}}}
+}
+
 func walFixture(t TB, buggy bool) *Fixture {
 	fixturesMu.Lock()
 	defer fixturesMu.Unlock()
 	if f := walFixtures[buggy]; f != nil {
 		return f
 	}
-	script := strings.Replace(walScript, "RECOVER", walRecover[buggy], 1)
+	script := walProgram(buggy)
 	f, err := NewFixture(context.Background(), linux.Config{}, func(ctx context.Context, vm *linux.Machine) error {
 		return install(ctx, vm, "usr/bin/wal", script)
 	})
@@ -57,7 +69,7 @@ type walState struct {
 }
 
 func (s *walState) boot(t *fuzztape.T) {
-	s.vm = s.fix.Init(t, linux.Config{Mounts: []linux.Mount{{Path: "/data", FS: s.fs}}})
+	s.vm = s.fix.Init(t, walConfig(s.fs))
 	mustExec(t, s.vm, "wal", "recover")
 }
 
@@ -115,7 +127,33 @@ func TestWALFindsTornRecord(t *testing.T) {
 	// The shortest failures are put, powercut, get (a torn record read
 	// back) and put, powercut, put, get (a record written after a torn
 	// one); which one the search reaches depends on the seed.
-	checkFinds(t, "TestWALBuggy", walMachine(true), ops(4))
+	m := walMachine(true)
+	want, tape := checkFinds(t, "TestWALBuggy", m, ops(4))
+	modules, err := replayModules(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := m.EncodeReplayToken("TestWALBuggy", tape)
+	script := walProgram(true)
+	cfg := walConfig(NewFS())
+	data, err := walFixture(t, true).ReplayManifest(token, cfg, []byte(script), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(t.ArtifactDir(), "wal.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var saved replayManifest
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	name, input, err := fuzztape.DecodeReplayToken(saved.Token)
+	if err != nil || name != "TestWALBuggy" || !bytes.Equal(input, tape) {
+		t.Fatalf("decode WAL token: %q %x %v", name, input, err)
+	}
+	if got := m.Exec(input); got.Failure == nil || got.Failure.Error() != want.Failure.Error() {
+		t.Fatalf("manifest replay: got %v, want %v", got.Failure, want.Failure)
+	}
 }
 
 func TestWALBuggy(t *testing.T) {
