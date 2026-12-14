@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 // detOps are what a guest program sees of its clock and its random

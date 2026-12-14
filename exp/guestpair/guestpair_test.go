@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/exp/guestfs"
 	"github.com/tmc/fuzztape-linux/exp/guestpair"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func TestInvalid(t *testing.T) {

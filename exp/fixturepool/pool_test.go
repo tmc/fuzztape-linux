@@ -6,8 +6,8 @@ import (
 	"io"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func newPool(t testing.TB, n int) *Pool {

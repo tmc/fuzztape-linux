@@ -116,7 +116,7 @@ command in the same module and workspace used to build the test.
 
 ```sh
 go list -m -json github.com/tmc/fuzztape-linux github.com/tmc/fuzztape \
-  github.com/goccy/go-linux github.com/goccy/linuxwasm2go
+  github.com/tmc/go-linux github.com/goccy/linuxwasm2go
 ```
 
 The JSON manifest carries the tape inside the token, the guest program's

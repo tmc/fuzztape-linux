@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	linux "github.com/goccy/go-linux"
+	linux "github.com/tmc/go-linux"
 )
 
 // RunPair runs left and right in order, each on a fresh [Fixture.Restore]

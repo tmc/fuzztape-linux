@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/exp/cluster"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func exampleFixture() *linuxtest.Fixture {

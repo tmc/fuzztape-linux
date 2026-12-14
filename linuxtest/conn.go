@@ -6,9 +6,9 @@ import (
 	stdnet "net"
 	"sync"
 
-	linux "github.com/goccy/go-linux"
-	"github.com/goccy/go-linux/net"
 	"github.com/tmc/fuzztape/faults"
+	linux "github.com/tmc/go-linux"
+	"github.com/tmc/go-linux/net"
 )
 
 // A Conn is the host's end of one guest connection, with the faults of

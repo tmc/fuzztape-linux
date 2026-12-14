@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func TestSweep(t *testing.T) {

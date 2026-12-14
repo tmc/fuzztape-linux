@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 // walScript is a key-value store that appends records to a log on a

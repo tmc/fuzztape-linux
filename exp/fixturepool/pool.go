@@ -7,8 +7,8 @@ import (
 	"io"
 	"sync"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 // A Pool reuses machines from a single fixture. Its methods may be

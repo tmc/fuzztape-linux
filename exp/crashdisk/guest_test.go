@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
+	linux "github.com/tmc/go-linux"
 )
 
 func TestGuest(t *testing.T) {

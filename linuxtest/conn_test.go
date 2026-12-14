@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	linux "github.com/goccy/go-linux"
-	"github.com/goccy/go-linux/net"
 	"github.com/tmc/fuzztape/faults"
+	linux "github.com/tmc/go-linux"
+	"github.com/tmc/go-linux/net"
 )
 
 // tcpPair returns the two ends of a loopback TCP connection.

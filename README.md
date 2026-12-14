@@ -36,9 +36,16 @@ test distinguishes a lost write from a partially applied one.
 
 ## Before you start
 
-Version v0.2.0 requires Go 1.26 or later on macOS or Linux. You can run
-the built-in guest without root, Docker or KVM. See the
-[installation instructions](docs/quickstart.md) for the required module replacement.
+Version v0.3.0 requires Go 1.26 or later on macOS or Linux. You can run
+the built-in guest without root, Docker or KVM. From a Go module, run
+
+```sh
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.3.0
+```
+
+The [quickstart](docs/quickstart.md) includes a runnable test and
+[upgrade instructions](docs/quickstart.md#upgrade-from-v020).
+The module now imports `github.com/tmc/go-linux` directly.
 
 This module's code is MIT licensed. The [go-linux fork](https://github.com/tmc/go-linux)
 links a GPL-2.0-only Linux kernel into the test binary. Review its license

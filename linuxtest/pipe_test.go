@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	linux "github.com/goccy/go-linux"
+	linux "github.com/tmc/go-linux"
 )
 
 var (

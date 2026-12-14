@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 // childEnv names the test a child process of this test binary runs.

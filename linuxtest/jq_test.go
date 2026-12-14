@@ -17,10 +17,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	linux "github.com/goccy/go-linux"
-	"github.com/goccy/go-linux/oci"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape/model"
+	linux "github.com/tmc/go-linux"
+	"github.com/tmc/go-linux/oci"
 )
 
 // The jq tests check a JSON normalizer written in Go against jq 1.7.1,

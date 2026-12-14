@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"syscall"
 
-	linux "github.com/goccy/go-linux"
-	"github.com/goccy/go-linux/net"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
+	"github.com/tmc/go-linux/net"
 )
 
 // Each machine restored from a Fixture starts from the saved state, not

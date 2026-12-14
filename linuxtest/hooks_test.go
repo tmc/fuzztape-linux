@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
+	linux "github.com/tmc/go-linux"
 )
 
 // monotonic returns the guest's monotonic clock in nanoseconds.

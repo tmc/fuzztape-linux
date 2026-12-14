@@ -8,8 +8,8 @@ import (
 	"io"
 	"runtime"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 type replayManifest struct {
@@ -55,7 +55,7 @@ func settings(c linux.Config) guestSettings {
 // The manifest records guest mount paths and omits file contents and environment
 // variables. Recreate the fixture, callbacks and external state in the test.
 // Pass the output of go list -m -json for the modules used to build the
-// test, including github.com/tmc/fuzztape and github.com/goccy/go-linux.
+// test, including github.com/tmc/fuzztape and github.com/tmc/go-linux.
 // Local replacements are marked local without recording host paths.
 func (f *Fixture) ReplayManifest(token string, config linux.Config, program, modules []byte) ([]byte, error) {
 	if len(program) == 0 {
@@ -116,7 +116,7 @@ func (f *Fixture) manifest(token string, config linux.Config, modules []byte) (*
 			return nil, fmt.Errorf("linuxtest: decode module list: %w", err)
 		}
 		switch mod.Path {
-		case "github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape", "github.com/goccy/go-linux", "github.com/goccy/linuxwasm2go":
+		case "github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape", "github.com/tmc/go-linux", "github.com/goccy/linuxwasm2go":
 			version := mod.Version
 			if r := mod.Replace; r != nil {
 				version = ""
@@ -130,7 +130,7 @@ func (f *Fixture) manifest(token string, config linux.Config, modules []byte) (*
 			m.Modules[mod.Path] = version
 		}
 	}
-	for _, path := range []string{"github.com/tmc/fuzztape", "github.com/goccy/go-linux"} {
+	for _, path := range []string{"github.com/tmc/fuzztape", "github.com/tmc/go-linux"} {
 		if m.Modules[path] == "" {
 			return nil, fmt.Errorf("linuxtest: missing module %s", path)
 		}

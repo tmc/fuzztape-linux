@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 // A Node describes one machine to restore.

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Run the quickstart as an independent module, first against the release
-# and then against this checkout. Neither inherits the project's replaces.
+# Run the documented example in a new module. Only the checkout case
+# substitutes local source for fuzztape-linux itself.
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -10,32 +10,44 @@ trap 'rm -rf "$tmp"' EXIT
 
 doc=docs/quickstart.md
 awk '/^```go$/ {copy=1; next} /^```$/ {copy=0} copy' "$doc" > "$tmp/pair_test.go"
-expected=$(go list -m -f '{{.Replace.Path}}@{{.Replace.Version}}' github.com/goccy/go-linux)
 test -s "$tmp/pair_test.go"
-if [ "$#" = 0 ]; then set -- release checkout; fi
+pkg=$(awk '$1=="go" && $2=="get" {print $3; exit}' "$doc")
+test "${pkg%@*}" = github.com/tmc/fuzztape-linux/linuxtest
+
+if [ "$#" = 0 ]; then set -- release checkout upgrade; fi
 for source do
-    case "$source" in
-        release) n=1 ;;
-        checkout) n=2 ;;
-        *) echo "expected release or checkout" >&2; exit 2 ;;
-    esac
-    fork=$(sed -n 's/^fork=//p' "$root/$doc" | sed -n "${n}p")
-    pkg=$(sed -n 's/^go get //p' "$root/$doc" | sed -n "${n}p")
-    test -n "$fork"
-    test "${pkg%@*}" = github.com/tmc/fuzztape-linux/linuxtest
     mkdir "$tmp/$source"
     cd "$tmp/$source"
-    cp ../pair_test.go .
     go mod init example.org/pair
-    if [ "$source" = checkout ]; then
-        if [ "$fork" != "$expected" ]; then
-            echo "checkout instructions use $fork, go.mod requires $expected" >&2
-            exit 1
-        fi
-        go mod edit -replace="github.com/tmc/fuzztape-linux=$root"
+    case "$source" in
+        release) go get "$pkg" ;;
+        checkout)
+            go mod edit -replace="github.com/tmc/fuzztape-linux=$root"
+            go get "${pkg%@*}@v0.0.0" ;;
+        upgrade)
+            # Reproduce the v0.2.0 quickstart before following the upgrade.
+            old=github.com/tmc/go-linux@v0.1.2-0.20261214021235-33515f4594f6
+            go mod edit -replace="github.com/goccy/go-linux=$old"
+            go get "${pkg%@*}@v0.2.0"
+            sed 's|github.com/tmc/go-linux|github.com/goccy/go-linux|g' ../pair_test.go > pair_test.go
+            go test -mod=readonly -count=1 -run '^TestPair$'
+            cp ../pair_test.go .
+            go mod edit -dropreplace=github.com/goccy/go-linux
+            go get "$pkg"
+            go mod tidy ;;
+        *) echo "expected release, checkout or upgrade" >&2; exit 2 ;;
+    esac
+    cp ../pair_test.go .
+    go list -m -f '{{.Path}}{{if .Replace}} replaced{{end}}' all > modules
+    grep -Fxq 'github.com/tmc/go-linux' modules
+    if [ "$source" != checkout ] && grep -q ' replaced$' modules; then
+        echo "consumer has a replacement" >&2
+        exit 1
     fi
-    go mod edit -replace="github.com/goccy/go-linux=$fork"
-    go get "$pkg"
+    if grep -q '^github[.]com/goccy/go-linux' modules; then
+        echo "unexpected upstream go-linux dependency" >&2
+        exit 1
+    fi
     go test -mod=readonly -count=1 -v -run '^TestPair$' > test.log || { cat test.log; exit 1; }
     cat test.log
     grep -q '^--- PASS: TestPair ' test.log

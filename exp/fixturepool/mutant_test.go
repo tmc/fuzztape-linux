@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 type mutantSpec struct {

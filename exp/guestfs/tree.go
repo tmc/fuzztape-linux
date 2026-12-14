@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	linux "github.com/goccy/go-linux"
+	linux "github.com/tmc/go-linux"
 )
 
 // Identity identifies a guest user and primary group.

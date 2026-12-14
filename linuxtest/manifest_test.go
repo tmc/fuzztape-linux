@@ -9,14 +9,14 @@ import (
 	"os/exec"
 	"testing"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 func replayModules(ctx context.Context) ([]byte, error) {
 	return exec.CommandContext(ctx, "go", "list", "-m", "-json",
 		"github.com/tmc/fuzztape-linux", "github.com/tmc/fuzztape",
-		"github.com/goccy/go-linux", "github.com/goccy/linuxwasm2go").Output()
+		"github.com/tmc/go-linux", "github.com/goccy/linuxwasm2go").Output()
 }
 
 func ExampleFixture_ReplayManifest() {
@@ -50,7 +50,7 @@ func ExampleFixture_ReplayManifest() {
 func TestReplayManifest(t *testing.T) {
 	token := fuzztape.Machine[int]{Init: func(*fuzztape.T) int { return 0 }}.EncodeReplayToken("TestRead", nil)
 	modules := []byte(`{"Path":"github.com/tmc/fuzztape","Replace":{"Path":"/private/PRIVATE"}}
-	{"Path":"github.com/goccy/go-linux","Replace":{"Path":"github.com/tmc/go-linux","Version":"v1.2.3"}}`)
+	{"Path":"github.com/tmc/go-linux","Version":"v1.2.3"}`)
 	f := &Fixture{config: linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: 1<<60 + 7}}}
 	cfg := linux.Config{
 		Process: linux.ProcessConfig{Env: []string{"PRIVATE=value"}, WorkDir: "/tmp"},
@@ -68,7 +68,7 @@ func TestReplayManifest(t *testing.T) {
 		m.WorkDir != "/tmp" || len(m.Mounts) != 1 || m.Mounts[0] != "/data" ||
 		bytes.Contains(data, []byte("PRIVATE")) ||
 		m.Program != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ||
-		m.Modules["github.com/goccy/go-linux"] != "github.com/tmc/go-linux@v1.2.3" ||
+		m.Modules["github.com/tmc/go-linux"] != "v1.2.3" ||
 		m.Modules["github.com/tmc/fuzztape"] != "local" {
 		t.Fatalf("unexpected manifest: %s", data)
 	}
@@ -88,7 +88,7 @@ func TestReplayManifest(t *testing.T) {
 func TestPairReplayManifest(t *testing.T) {
 	f := &Fixture{config: linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: 123}, Process: linux.ProcessConfig{User: "setup"}}}
 	cfg := linux.Config{System: linux.SystemConfig{Deterministic: true, Seed: 42}, Process: linux.ProcessConfig{User: "reader", WorkDir: "/tmp", Env: []string{"PRIVATE=123"}}}
-	modules := []byte(`{"Path":"github.com/tmc/fuzztape","Version":"v0.5.0"}{"Path":"github.com/goccy/go-linux","Version":"v0.1.1"}`)
+	modules := []byte(`{"Path":"github.com/tmc/fuzztape","Version":"v0.5.0"}{"Path":"github.com/tmc/go-linux","Version":"v0.1.1"}`)
 	token := fuzztape.Machine[int]{Init: func(*fuzztape.T) int { return 0 }}.EncodeReplayToken("TestPair", nil)
 	programs := [2][]byte{[]byte("left"), []byte("right")}
 	digest := sha256.Sum256([]byte("tree"))

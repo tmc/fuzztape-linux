@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape"
+	linux "github.com/tmc/go-linux"
 )
 
 // fixedTapes returns n tapes of size bytes, the same in every run.

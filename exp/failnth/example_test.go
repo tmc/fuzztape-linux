@@ -6,9 +6,9 @@ import (
 	"io/fs"
 	"syscall"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/exp/failnth"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func Example() {

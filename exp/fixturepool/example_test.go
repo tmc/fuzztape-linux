@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"log"
 
-	linux "github.com/goccy/go-linux"
 	"github.com/tmc/fuzztape-linux/exp/fixturepool"
 	"github.com/tmc/fuzztape-linux/linuxtest"
+	linux "github.com/tmc/go-linux"
 )
 
 func ExamplePool_Run() {
