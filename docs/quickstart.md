@@ -1,6 +1,6 @@
 ---
 title: Compare two guest commands
-description: Install v0.4.0 and check that echo and printf produce the same output from separate restores.
+description: Install v0.4.1 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -17,12 +17,11 @@ go mod init example.org/pair
 ## Install linuxtest
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 ```
 
-The guest package is `github.com/tmc/go-linux/fuzztapelinux`.
-Its package name is still `linux`. If you have already copied the test
-below into your module, `go mod tidy` also installs both packages.
+The example uses only `linuxtest` and the standard library. You can also
+save the test first and run `go mod tidy` instead of `go get`.
 No workspace or replacement directive is required.
 
 The [go-linux fork](https://github.com/tmc/go-linux/blob/9c97594d7e4c30fa6d9dfcbbfeb8ac8cebc46525/README.md#license) links a GPL-2.0-only
@@ -40,18 +39,17 @@ package pair_test
 import (
 	"testing"
 
-	linux "github.com/tmc/go-linux/fuzztapelinux"
 	"github.com/tmc/fuzztape-linux/linuxtest"
 )
 
 func TestPair(t *testing.T) {
-	f, err := linuxtest.NewFixture(t.Context(), linux.Config{}, nil)
+	f, err := linuxtest.NewFixture(t.Context(), linuxtest.Config{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
 
-	got, err := f.RunPair(t.Context(), linux.Config{},
+	got, err := f.RunPair(t.Context(), linuxtest.Config{},
 		[]string{"echo", "hello"},
 		[]string{"printf", "hello\n"},
 	)
@@ -63,6 +61,9 @@ func TestPair(t *testing.T) {
 	}
 }
 ```
+
+The zero value of [Config](api-reference.md#config) boots the built-in
+guest. Each command runs on a separate restore.
 
 Run just this test.
 
@@ -88,7 +89,7 @@ use `github.com/tmc/go-linux/fuzztapelinux` and its `net` and `oci`
 subpackages. Their type aliases let you migrate one file at a time.
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 go mod tidy
 go test ./...
 ```
@@ -105,7 +106,7 @@ from your module root.
 
 ```sh
 go mod edit -dropreplace=github.com/goccy/go-linux
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.0
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
 go mod tidy
 go test ./...
 ```
@@ -121,8 +122,15 @@ still selects the interpreter.
 ## Check a development checkout
 
 Run `go test ./...` from the repository root.
-Run `scripts/check-consumer.sh` to check the public release, upgrade and
-local checkout in independent temporary modules.
+Run `scripts/check-consumer.sh` to test the pinned release, fresh installs,
+upgrades and local checkout in independent temporary modules.
+
+When updating the fork, push only the intended branch and tag. Avoid
+`git push --tags` and mirror pushes. Use `vX.Y.Z-fuzztape.N` for the
+guest implementation and `fuzztapelinux/vX.Y.Z` for the alias module.
+Run `sh scripts/check-guest-tags.sh` to check the public root tags.
+A newer upstream tag can cause `go get -u` to select a release that
+declares a different module path.
 
 ## Try a failing implementation
 
@@ -131,7 +139,7 @@ fault and its repair. Its commands run from the repository root, outside
 the scratch module.
 
 ```sh
-git clone --branch v0.4.0 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.4.1 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```

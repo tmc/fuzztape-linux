@@ -7,18 +7,42 @@ Import `github.com/tmc/fuzztape-linux/linuxtest`. Start with `NewFixture` and
 `RunPair` in the [quickstart](quickstart.md). For all declarations, run
 `go doc -all github.com/tmc/fuzztape-linux/linuxtest`.
 
+## `Config`
+
+Use `linuxtest.Config{}` for the built-in guest. For a custom setup, import
+`github.com/tmc/go-linux/fuzztapelinux` as `linux`. The two packages use
+the same configuration type.
+
+```go
+type Config = linux.Config
+```
+
+The guest package aliases the types in the underlying fork. See the
+[configuration fields](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Config),
+[machine methods](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Machine),
+[command results](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Result),
+[network policies](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1/net)
+and [OCI images](https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1/oci).
+To inspect the implementation selected by your module, run the following
+after installing `linuxtest`.
+
+```sh
+go doc github.com/tmc/go-linux.Config
+go doc github.com/tmc/go-linux.Machine.Close
+```
+
 ## `Fixture`
 
 Boots and sets up a Linux machine once, snapshots it, and restores isolated copy-on-write machines per test case. Safe for concurrent use. Call `Close` when done. External mounts can carry state between restores.
 
 ```go
-func NewFixture(ctx context.Context, config linux.Config,
+func NewFixture(ctx context.Context, config Config,
     setup func(context.Context, *linux.Machine) error) (*Fixture, error)
-func (f *Fixture) Init(t TB, config linux.Config) *linux.Machine
-func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error)
-func (f *Fixture) RunPair(ctx context.Context, config linux.Config,
+func (f *Fixture) Init(t TB, config Config) *linux.Machine
+func (f *Fixture) Restore(config Config) (*linux.Machine, error)
+func (f *Fixture) RunPair(ctx context.Context, config Config,
     left, right []string) ([2]linux.Result, error)
-func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe
+func (f *Fixture) Pipe(t TB, config Config, args ...string) *Pipe
 func (f *Fixture) Snapshot() *linux.Snapshot
 func (f *Fixture) Close() error
 ```
@@ -98,7 +122,8 @@ func (p *Pipe) Starts() int
 
 ```go
 func ExportTxtar(spec TxtarSpec) ([]byte, error)
-func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error
+func ReplayTxtar(ctx context.Context, fix *Fixture, config Config,
+    archive []byte) error
 ```
 
 ## Replay manifests
@@ -106,7 +131,7 @@ func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive
 Added in v0.2.0.
 
 ```go
-func (f *Fixture) ReplayManifest(token string, config linux.Config,
+func (f *Fixture) ReplayManifest(token string, config Config,
     program, modules []byte) ([]byte, error)
 ```
 
@@ -130,7 +155,7 @@ and shell commands alongside the manifest.
 ### Record both sides of a comparison
 
 ```go
-func (f *Fixture) PairReplayManifest(token string, config linux.Config,
+func (f *Fixture) PairReplayManifest(token string, config Config,
     programs [2][]byte, fixture [32]byte, modules []byte) ([]byte, error)
 ```
 

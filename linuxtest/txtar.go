@@ -146,7 +146,7 @@ func ExportTxtar(spec TxtarSpec) ([]byte, error) {
 // stdout followed by stderr matches expected.txt, ignoring one final
 // newline. The script must exit successfully. To reproduce a failing
 // command, have the script check its status and report it in the output.
-func ReplayTxtar(ctx context.Context, fix *Fixture, config linux.Config, archive []byte) error {
+func ReplayTxtar(ctx context.Context, fix *Fixture, config Config, archive []byte) error {
 	if fix == nil {
 		return errors.New("linuxtest: replay txtar: nil fixture")
 	}

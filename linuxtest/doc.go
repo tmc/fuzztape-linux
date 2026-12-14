@@ -2,6 +2,10 @@
 // Linux machine of the test's own process, using
 // [github.com/tmc/go-linux/fuzztapelinux].
 //
+// Start with an empty [Config] to use the built-in guest. For a setup
+// callback, import github.com/tmc/go-linux/fuzztapelinux as linux.
+// The [machine reference] describes the methods of *linux.Machine.
+//
 // A [Fixture] boots and sets up a machine once and saves it; each test
 // case restores a fresh copy, so cases share no state:
 //
@@ -42,4 +46,6 @@
 //
 // Every test binary that imports this package contains go-linux's Linux
 // kernel, which is under the GNU General Public License, version 2.
+//
+// [machine reference]: https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Machine
 package linuxtest

@@ -16,7 +16,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: scripts/check-consumer.sh
+      - run: go test -count=1 ./scripts
+      - run: scripts/check-consumer.sh checkout release upgrade upgrade03
+      - run: scripts/check-consumer.sh tidy
+      - run: scripts/check-consumer.sh update
+      - run: sh scripts/check-guest-tags.sh
       - run: go test -count=1 ./exp/fixturepool ./exp/guestfs ./exp/guestpair
       - run: go test -count=1 ./linuxtest -run 'ReplayManifest|^TestWALFindsTornRecord$'
       - if: github.event_name == 'workflow_dispatch'

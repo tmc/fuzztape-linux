@@ -46,7 +46,7 @@ func NewPipe(vm *linux.Machine, args ...string) *Pipe {
 // Pipe returns a Pipe that runs args in a machine restored from f for
 // one test, as [Fixture.Init] restores one: when the test ends, the
 // program is killed and the machine closed.
-func (f *Fixture) Pipe(t TB, config linux.Config, args ...string) *Pipe {
+func (f *Fixture) Pipe(t TB, config Config, args ...string) *Pipe {
 	p := NewPipe(f.Init(t, config), args...)
 	t.Cleanup(p.Kill)
 	return p

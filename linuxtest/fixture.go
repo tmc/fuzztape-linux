@@ -8,13 +8,19 @@ import (
 	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
+// Config configures a guest at boot or restore. The zero value uses the
+// built-in Linux guest. See the [guest configuration] for field details.
+//
+// [guest configuration]: https://pkg.go.dev/github.com/tmc/go-linux@v0.1.2-fuzztape.1#Config
+type Config = linux.Config
+
 // A Fixture is a machine booted and set up once, then saved, from which
 // each test case restores a machine of its own. The zero value is not
 // usable; use [NewFixture].
 //
 // A Fixture may be used from several goroutines at once.
 type Fixture struct {
-	config linux.Config
+	config Config
 	snap   *linux.Snapshot
 	cache  *linux.JITCache // owned by the fixture
 }
@@ -30,7 +36,7 @@ type Fixture struct {
 //
 // If RegionJIT is enabled without a cache, NewFixture creates one for machines
 // restored with the default CPU settings. Call [Fixture.Close] after use.
-func NewFixture(ctx context.Context, config linux.Config, setup func(ctx context.Context, vm *linux.Machine) error) (*Fixture, error) {
+func NewFixture(ctx context.Context, config Config, setup func(ctx context.Context, vm *linux.Machine) error) (*Fixture, error) {
 	vm, err := linux.New(config)
 	if err != nil {
 		return nil, fmt.Errorf("linuxtest: boot: %w", err)
@@ -86,7 +92,7 @@ func (f *Fixture) Snapshot() *linux.Snapshot { return f.snap }
 // Mounts and Programs are the restored machine's own. The network
 // config may allow something only if the fixture's machine had a
 // network.
-func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
+func (f *Fixture) Restore(config Config) (*linux.Machine, error) {
 	vm, err := linux.Restore(f.snap, f.restoreConfig(config))
 	if err != nil {
 		return nil, fmt.Errorf("linuxtest: restore: %w", err)
@@ -94,7 +100,7 @@ func (f *Fixture) Restore(config linux.Config) (*linux.Machine, error) {
 	return vm, nil
 }
 
-func (f *Fixture) restoreConfig(config linux.Config) linux.Config {
+func (f *Fixture) restoreConfig(config Config) Config {
 	if config.Image == nil {
 		config.Image = f.config.Image
 	}
@@ -119,7 +125,7 @@ type TB interface {
 // to be called from a fuzztape Machine's Init:
 //
 //	Init: func(t *fuzztape.T) *linux.Machine { return fix.Init(t, linux.Config{}) },
-func (f *Fixture) Init(t TB, config linux.Config) *linux.Machine {
+func (f *Fixture) Init(t TB, config Config) *linux.Machine {
 	vm, err := f.Restore(config)
 	if err != nil {
 		t.Fatalf("%v", err)

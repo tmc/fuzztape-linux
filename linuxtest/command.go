@@ -17,7 +17,7 @@ import (
 // The first machine closes before the second starts. Changes to guest
 // files disappear with it, but both machines use the same external
 // resources in config, including any writable mounts.
-func (f *Fixture) RunPair(ctx context.Context, config linux.Config, left, right []string) ([2]linux.Result, error) {
+func (f *Fixture) RunPair(ctx context.Context, config Config, left, right []string) ([2]linux.Result, error) {
 	var results [2]linux.Result
 	if len(left) == 0 || left[0] == "" {
 		return results, errors.New("linuxtest: missing left program")

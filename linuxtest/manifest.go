@@ -9,7 +9,6 @@ import (
 	"runtime"
 
 	"github.com/tmc/fuzztape"
-	linux "github.com/tmc/go-linux/fuzztapelinux"
 )
 
 type replayManifest struct {
@@ -35,7 +34,7 @@ type guestSettings struct {
 	Mounts        []string `json:"mounts,omitempty"`
 }
 
-func settings(c linux.Config) guestSettings {
+func settings(c Config) guestSettings {
 	s := guestSettings{
 		Deterministic: c.System.Deterministic, Seed: c.System.Seed,
 		CustomClock: c.System.Clock != nil, CustomRand: c.System.Rand != nil,
@@ -57,7 +56,7 @@ func settings(c linux.Config) guestSettings {
 // Pass the output of go list -m -json for the modules used to build the
 // test, including github.com/tmc/fuzztape and github.com/tmc/go-linux.
 // Local replacements are marked local without recording host paths.
-func (f *Fixture) ReplayManifest(token string, config linux.Config, program, modules []byte) ([]byte, error) {
+func (f *Fixture) ReplayManifest(token string, config Config, program, modules []byte) ([]byte, error) {
 	if len(program) == 0 {
 		return nil, fmt.Errorf("linuxtest: empty guest program")
 	}
@@ -72,7 +71,7 @@ func (f *Fixture) ReplayManifest(token string, config linux.Config, program, mod
 // PairReplayManifest is like [Fixture.ReplayManifest] for two programs.
 // Programs are in left, right order. Pass the SHA-256 of the input tree,
 // such as the digest returned by guestfs.Plan.SHA256.
-func (f *Fixture) PairReplayManifest(token string, config linux.Config, programs [2][]byte, fixture [sha256.Size]byte, modules []byte) ([]byte, error) {
+func (f *Fixture) PairReplayManifest(token string, config Config, programs [2][]byte, fixture [sha256.Size]byte, modules []byte) ([]byte, error) {
 	if fixture == [sha256.Size]byte{} {
 		return nil, fmt.Errorf("linuxtest: missing fixture digest")
 	}
@@ -90,7 +89,7 @@ func (f *Fixture) PairReplayManifest(token string, config linux.Config, programs
 	return json.MarshalIndent(m, "", "  ")
 }
 
-func (f *Fixture) manifest(token string, config linux.Config, modules []byte) (*replayManifest, error) {
+func (f *Fixture) manifest(token string, config Config, modules []byte) (*replayManifest, error) {
 	test, _, err := fuzztape.DecodeReplayToken(token)
 	if err != nil {
 		return nil, fmt.Errorf("linuxtest: replay token: %w", err)
