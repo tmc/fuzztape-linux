@@ -99,3 +99,24 @@ func TestCanceled(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 }
+
+func TestVerifyLargeFile(t *testing.T) {
+	ctx := t.Context()
+	vm, err := linux.New(linux.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer vm.Close()
+	data := make([]byte, readChunk+1)
+	data[readChunk] = 1
+	plan, err := (Setup{Files: []File{
+		{Path: "/tmp/large", Data: data},
+		{Path: "/tmp/small", Data: []byte("small")},
+	}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Apply(ctx, vm); err != nil {
+		t.Fatal(err)
+	}
+}

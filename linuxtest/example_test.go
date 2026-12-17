@@ -1,6 +1,7 @@
 package linuxtest_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -124,4 +125,62 @@ func ExampleDialer() {
 	// Output:
 	// hello from the host
 	// 1
+}
+
+func ExampleNewSnapshotFixture() {
+	cfg := linuxtest.Config{}
+	original, err := linuxtest.NewFixture(context.Background(), cfg, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer original.Close()
+	var saved bytes.Buffer
+	if _, err := original.Snapshot().WriteTo(&saved); err != nil {
+		log.Fatal(err)
+	}
+
+	snap, err := linux.ReadSnapshot(&saved)
+	if err != nil {
+		log.Fatal(err)
+	}
+	f, err := linuxtest.NewSnapshotFixture(cfg, [32]byte{}, snap)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	fmt.Println(f.Snapshot() == snap)
+	// Output: true
+}
+
+func ExampleFixture_RestoreSnapshot() {
+	ctx := context.Background()
+	cfg := linuxtest.Config{}
+	f, err := linuxtest.NewFixture(ctx, cfg, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	m, err := f.Restore(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer m.Close()
+	if r, err := m.Exec(ctx, "sh", "-c", "echo ready >/tmp/state"); err != nil || r.ExitCode != 0 {
+		log.Fatal(r, err)
+	}
+	checkpoint, err := m.Snapshot(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	next, err := f.RestoreSnapshot(checkpoint, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer next.Close()
+	r, err := next.Exec(ctx, "cat", "/tmp/state")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(r.Stdout)
+	// Output: ready
 }

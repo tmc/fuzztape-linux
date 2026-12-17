@@ -66,7 +66,7 @@ func TestReplayManifest(t *testing.T) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Test != "TestRead" || m.Token != token || !m.Deterministic || m.Seed != f.config.System.Seed ||
+	if bytes.Contains(data, []byte("recipeSHA256")) || m.Test != "TestRead" || m.Token != token || !m.Deterministic || m.Seed != f.config.System.Seed ||
 		m.WorkDir != "/tmp" || len(m.Mounts) != 1 || m.Mounts[0] != "/data" ||
 		bytes.Contains(data, []byte("PRIVATE")) ||
 		m.Program != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ||
@@ -94,6 +94,7 @@ func TestPairReplayManifest(t *testing.T) {
 	modules := []byte(`{"Path":"github.com/tmc/fuzztape","Version":"v0.5.0"}{"Path":"github.com/tmc/go-linux","Version":"v0.1.1"}`)
 	token := fuzztape.Machine[int]{Init: func(*fuzztape.T) int { return 0 }}.EncodeReplayToken("TestPair", nil)
 	programs := [2][]byte{[]byte("left"), []byte("right")}
+	f.recipe = sha256.Sum256([]byte("recipe"))
 	digest := sha256.Sum256([]byte("tree"))
 	data, err := f.PairReplayManifest(token, cfg, programs, digest, modules)
 	if err != nil {
@@ -103,7 +104,7 @@ func TestPairReplayManifest(t *testing.T) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Setup.Seed != 123 || m.Seed != 42 || m.Setup.User != "setup" || m.User != "reader" || m.WorkDir != "/tmp" ||
+	if m.Recipe != fmt.Sprintf("%x", f.recipe) || m.Setup.Seed != 123 || m.Seed != 42 || m.Setup.User != "setup" || m.User != "reader" || m.WorkDir != "/tmp" ||
 		m.Fixture != fmt.Sprintf("%x", digest) || len(m.Programs) != 2 || m.Program != "" || bytes.Contains(data, []byte("PRIVATE")) {
 		t.Fatalf("manifest: %s", data)
 	}
@@ -149,4 +150,22 @@ func ExampleFixture_PairReplayManifest() {
 	}
 	fmt.Println(len(record.Programs))
 	// Output: 2
+}
+
+func ExampleNewRecipeFixture() {
+	digest := sha256.Sum256([]byte("guest-exec true\n"))
+	f, err := NewRecipeFixture(context.Background(), Config{}, digest, func(ctx context.Context, m *linux.Machine) error {
+		r, err := m.Exec(ctx, "true")
+		if err == nil && r.ExitCode != 0 {
+			return fmt.Errorf("true exited %d", r.ExitCode)
+		}
+		return err
+	})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer f.Close()
+	fmt.Println(f.Snapshot() != nil)
+	// Output: true
 }

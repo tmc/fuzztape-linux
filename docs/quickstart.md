@@ -1,6 +1,6 @@
 ---
 title: Compare two guest commands
-description: Install v0.4.1 and check that echo and printf produce the same output from separate restores.
+description: Install v0.5.0 and check that echo and printf produce the same output from separate restores.
 ---
 
 ## Create a scratch module
@@ -17,7 +17,7 @@ go mod init example.org/pair
 ## Install linuxtest
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.5.0
 ```
 
 The example uses only `linuxtest` and the standard library. You can also
@@ -89,7 +89,7 @@ use `github.com/tmc/go-linux/fuzztapelinux` and its `net` and `oci`
 subpackages. Their type aliases let you migrate one file at a time.
 
 ```sh
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.5.0
 go mod tidy
 go test ./...
 ```
@@ -106,7 +106,7 @@ from your module root.
 
 ```sh
 go mod edit -dropreplace=github.com/goccy/go-linux
-go get github.com/tmc/fuzztape-linux/linuxtest@v0.4.1
+go get github.com/tmc/fuzztape-linux/linuxtest@v0.5.0
 go mod tidy
 go test ./...
 ```
@@ -139,7 +139,7 @@ fault and its repair. Its commands run from the repository root, outside
 the scratch module.
 
 ```sh
-git clone --branch v0.4.1 https://github.com/tmc/fuzztape-linux.git
+git clone --branch v0.5.0 https://github.com/tmc/fuzztape-linux.git
 cd fuzztape-linux
 go test -count=1 -v ./linuxtest -run '^(TestWAL|TestWALFindsTornRecord|TestFSGuestErrors)$'
 ```

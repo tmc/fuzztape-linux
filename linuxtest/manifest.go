@@ -17,6 +17,7 @@ type replayManifest struct {
 	Program  string        `json:"programSHA256,omitempty"`
 	Programs []string      `json:"programsSHA256,omitempty"`
 	Fixture  string        `json:"fixtureSHA256,omitempty"`
+	Recipe   string        `json:"recipeSHA256,omitempty"`
 	Setup    guestSettings `json:"setup"`
 	guestSettings
 	Go      string            `json:"go"`
@@ -100,6 +101,9 @@ func (f *Fixture) manifest(token string, config Config, modules []byte) (*replay
 		guestSettings: settings(f.restoreConfig(config)),
 		Go:            runtime.Version(), Host: runtime.GOOS + "/" + runtime.GOARCH,
 		Modules: make(map[string]string),
+	}
+	if f.recipe != ([sha256.Size]byte{}) {
+		m.Recipe = fmt.Sprintf("%x", f.recipe)
 	}
 	// Test binaries may omit dependencies from runtime/debug.ReadBuildInfo.
 	dec := json.NewDecoder(bytes.NewReader(modules))

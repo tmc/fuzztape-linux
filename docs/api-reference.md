@@ -38,6 +38,12 @@ Boots and sets up a Linux machine once, snapshots it, and restores isolated copy
 ```go
 func NewFixture(ctx context.Context, config Config,
     setup func(context.Context, *linux.Machine) error) (*Fixture, error)
+func NewRecipeFixture(ctx context.Context, config Config, digest [32]byte,
+    setup func(context.Context, *linux.Machine) error) (*Fixture, error)
+func NewSnapshotFixture(config Config, digest [32]byte,
+    snap *linux.Snapshot) (*Fixture, error)
+func (f *Fixture) RestoreSnapshot(snap *linux.Snapshot,
+    config Config) (*linux.Machine, error)
 func (f *Fixture) Init(t TB, config Config) *linux.Machine
 func (f *Fixture) Restore(config Config) (*linux.Machine, error)
 func (f *Fixture) RunPair(ctx context.Context, config Config,
@@ -46,6 +52,17 @@ func (f *Fixture) Pipe(t TB, config Config, args ...string) *Pipe
 func (f *Fixture) Snapshot() *linux.Snapshot
 func (f *Fixture) Close() error
 ```
+
+To reuse a saved guest across runs, write its snapshot with
+`f.Snapshot().WriteTo(w)` and load it with `linux.ReadSnapshot(r)`.
+Pass the snapshot and original boot configuration to `NewSnapshotFixture`.
+Use `f.RestoreSnapshot` for an intermediate checkpoint that shares the
+fixture’s restore defaults. Close restored machines before the fixture.
+
+When setup depends on a recipe, pass its SHA-256 digest to
+`NewRecipeFixture` or `NewSnapshotFixture`. Both replay manifests include
+`recipeSHA256` for nonzero digests. Keep the original recipe and inputs
+for replay. The fixture trusts the digest supplied by the caller.
 
 ## `FS`
 

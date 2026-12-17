@@ -160,8 +160,9 @@ func (p *Plan) Apply(ctx context.Context, vm *linux.Machine) (old map[string]Dig
 		}
 		defer func() { err = errors.Join(err, g.Close()) }()
 	}
+	var cleanBuf []byte
 	for _, path := range p.clean {
-		d, err := read(g, path, nil)
+		d, err := read(g, path, nil, &cleanBuf)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
@@ -258,8 +259,9 @@ func (p *Plan) verify(ctx context.Context, vm *linux.Machine, g *linux.FS) error
 			return err
 		}
 	}
+	var buf []byte
 	for _, f := range p.files {
-		got, err := read(g, f.path, f.owner)
+		got, err := read(g, f.path, f.owner, &buf)
 		if err != nil {
 			return fmt.Errorf("guestfs: verify %s: %w", f.path, err)
 		}
@@ -289,7 +291,11 @@ func regular(g *linux.FS, path string) (fs.FileInfo, error) {
 	return info, err
 }
 
-func read(g *linux.FS, path string, owner *Identity) (Digest, error) {
+// readChunk matches go-linux's hostprog wire.IOChunk (1 MiB) so large file
+// verification does not fragment into 32 KiB io.Copy RPCs.
+const readChunk = 1 << 20
+
+func read(g *linux.FS, path string, owner *Identity, buf *[]byte) (Digest, error) {
 	info, err := regular(g, path)
 	if err != nil {
 		return Digest{}, err
@@ -301,8 +307,12 @@ func read(g *linux.FS, path string, owner *Identity) (Digest, error) {
 	if err != nil {
 		return Digest{}, err
 	}
+	need := int(min(max(info.Size(), 32<<10), readChunk))
+	if len(*buf) < need {
+		*buf = make([]byte, need)
+	}
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.CopyBuffer(h, f, (*buf)[:need]); err != nil {
 		return Digest{}, errors.Join(err, f.Close())
 	}
 	return Digest{info.Mode(), info.Size(), [sha256.Size]byte(h.Sum(nil))}, f.Close()
